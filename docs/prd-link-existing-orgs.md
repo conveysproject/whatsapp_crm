@@ -124,18 +124,18 @@ No schema change. No migration. `client_invitations.accepted_org_id` already sto
 
 ## 9. Acceptance criteria and tests
 
-1. Admin of an unlinked org with a matching invitation: link succeeds, parent sees the child, invitation
+- [x] 1. Admin of an unlinked org with a matching invitation: link succeeds, parent sees the child, invitation
    `accepted`, audit row exists.
-2. Same flow when the org had been linked to this parent earlier (re-link): succeeds.
-3. Org currently linked to another parent: 409 `CHILD_ALREADY_LINKED`, nothing changes.
-4. Org that has children: refused.
-5. Non-admin member: 403 `NOT_ADMIN`. No workspace: 409 `NO_WORKSPACE`.
-6. Wrong account, expired, revoked, used token: same responses as accept today.
-7. Parent whose capability is switched off after the invite: 409, not linked.
-8. Two concurrent confirms, or confirm racing the child leaving: exactly one wins.
-9. An impersonation session cannot confirm.
-10. No response or error text differs between "email has an account" and "email has none" for the parent.
-11. Web: the prompt appears only for a signed-in admin of an unlinked org; the warning is visible; the
+- [x] 2. Same flow when the org had been linked to this parent earlier (re-link): succeeds.
+- [x] 3. Org currently linked to another parent: 409 (code `CHILD_UNAVAILABLE` as built, from `CHILD_ALREADY_LINKED`), nothing changes.
+- [x] 4. Org that has children: refused.
+- [x] 5. Non-admin member: 403 `NOT_ADMIN`. No workspace: 409 `NO_WORKSPACE`.
+- [x] 6. Wrong account, expired, revoked, used token: same responses as accept today.
+- [x] 7. Parent whose capability is switched off after the invite: 409, not linked.
+- [x] 8. Two concurrent confirms, or confirm racing the child leaving: exactly one wins.
+- [x] 9. An impersonation session cannot confirm.
+- [x] 10. No response or error text differs between "email has an account" and "email has none" for the parent.
+- [x] 11. Web: the prompt appears only for a signed-in admin of an unlinked org; the warning is visible; the
     default (new-account) accept page is unchanged.
 
 ## 10. Risks and open questions
