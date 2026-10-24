@@ -262,7 +262,10 @@ export const clientInvitationRoutes: FastifyPluginAsync = async (fastify) => {
       }
       let userId: string;
       try {
-        ({ userId } = await verifyBearer(request.headers.authorization));
+        const bearer = await verifyBearer(request.headers.authorization);
+        // Same as a normal session: an admin-console token is not a workspace user.
+        if (bearer.typ !== "user") throw new Error("wrong token type");
+        userId = bearer.userId;
       } catch {
         return reply.status(401).send({ error: { code: "UNAUTHORIZED", message: "Please sign in." } });
       }
@@ -277,17 +280,26 @@ export const clientInvitationRoutes: FastifyPluginAsync = async (fastify) => {
           .status(403)
           .send({ error: { code: "EMAIL_MISMATCH", message: "This invitation was sent to a different email." } });
       }
-      const member = await prisma.user.findUnique({ where: { id: userId }, select: { organizationId: true, role: true } });
+      const member = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { organizationId: true, role: true, isActive: true, deletedAt: true },
+      });
       if (!member) {
         return reply
           .status(409)
           .send({ error: { code: "NO_WORKSPACE", message: "This account has no workspace yet. Accept the invitation normally." } });
       }
-      if (member.role !== "admin") {
+      // Only an active, non-deleted admin (the auth plugin's own session rule) can consent for the workspace.
+      if (member.role !== "admin" || !member.isActive || member.deletedAt !== null) {
         return reply
           .status(403)
           .send({ error: { code: "NOT_ADMIN", message: "Only your workspace admin can link this workspace." } });
       }
+      const childUnavailable = () =>
+        reply.status(409).send({ error: { code: "CHILD_UNAVAILABLE", message: "This workspace cannot be linked right now." } });
+      // A parent-enabled workspace cannot become a client (it would silently lose its own parent capability).
+      const ownOrg = await prisma.organization.findUnique({ where: { id: member.organizationId }, select: { isParent: true } });
+      if (!ownOrg || ownOrg.isParent) return childUnavailable();
       const parentUnavailable = () =>
         reply.status(409).send({
           error: { code: "PARENT_UNAVAILABLE", message: "The inviting company can no longer accept client accounts." },
@@ -311,9 +323,7 @@ export const clientInvitationRoutes: FastifyPluginAsync = async (fastify) => {
         if (err instanceof InvitationGone) return invalid();
         if (err instanceof ParentLinkError) {
           if (err.code === "CHILD_ALREADY_LINKED" || err.code === "CHILD_HAS_CHILDREN") {
-            return reply.status(409).send({
-              error: { code: "CHILD_UNAVAILABLE", message: "This workspace cannot be linked right now." },
-            });
+            return childUnavailable();
           }
           return parentUnavailable();
         }

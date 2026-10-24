@@ -46,7 +46,7 @@ Non-goals
 |---|----------|
 | L1 | Reuse the existing client invitation (same email, same link, same 7-day expiry). No new request table. |
 | L2 | If the signed-in invitee is an ADMIN of an existing organization that has no parent and no children, the accept page offers "Link my existing workspace to X" instead of the dead-end error. |
-| L3 | The invitee must see the access warning the invite already shows (full read access, can open it as an admin) and click an explicit confirm. |
+| L3 | The invitee must see the access warning the invite already shows (full read access, can open it as an admin) and click an explicit confirm. For an existing workspace the warning says that ALL existing conversations, contacts and settings become readable and that the company can open the workspace as an admin. |
 | L4 | One parent at a time: an organization that is already a child is refused (`CHILD_ALREADY_LINKED`). It must leave first. |
 | L5 | A client that already has a workspace but is a plain member (not admin) cannot link; the message tells them to ask their admin. |
 | L6 | Unknown email, wrong account, used, expired and revoked tokens look the same as today (no new information leaks). |
@@ -75,11 +75,13 @@ session; no body)
 
 1. Rate limit like accept (per IP credential limiter). **Unverified:** exact limiter name; reuse the one
    the accept route uses.
-2. `verifyBearer` -> userId, else 401 `UNAUTHORIZED` (same as accept).
+2. `verifyBearer` -> userId, else 401 `UNAUTHORIZED` (same as accept). The token type must be `user`
+   (an admin-console token gets the same 401).
 3. Load the invitation; if missing, not `pending` or expired -> 400 `INVALID_TOKEN` (same as accept).
 4. Account email must equal the invitation email, else 403 `EMAIL_MISMATCH` (same as accept).
-5. Load `users` for the account: none -> 409 `NO_WORKSPACE` (use the normal accept); role not `admin`
-   -> 403 `NOT_ADMIN`.
+5. Load `users` for the account: none -> 409 `NO_WORKSPACE` (use the normal accept); role not `admin`,
+   or `isActive` false, or `deletedAt` set -> 403 `NOT_ADMIN` (a removed admin cannot consent). An
+   organization with `isParent` true -> 409 `CHILD_UNAVAILABLE` (checked before `linkChild`).
 6. Check the parent can still be a parent (`canBeParent`), as accept does.
 7. In one transaction: `linkChild(tx, invitation.parentOrganizationId, user.organizationId, userId)`
    then claim the invitation (`pending` -> `accepted`, `acceptedOrgId` = the org) with the same

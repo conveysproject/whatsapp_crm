@@ -633,10 +633,11 @@ describe("POST /v1/client-invitations/:token/link-existing (public, signed in)",
     app.inject({ method: "POST", url: "/v1/client-invitations/tok-1/link-existing", headers });
 
   beforeEach(() => {
-    mockVerifyBearer.mockResolvedValue({ userId: "acct-1" });
+    mockVerifyBearer.mockResolvedValue({ userId: "acct-1", typ: "user" });
     mockPrisma.clientInvitation.findUnique.mockResolvedValue(invite);
     mockPrisma.authAccount.findUnique.mockResolvedValue({ email: "client@example.com" });
-    mockPrisma.user.findUnique.mockResolvedValue({ organizationId: "own-org", role: "admin" });
+    mockPrisma.user.findUnique.mockResolvedValue({ organizationId: "own-org", role: "admin", isActive: true, deletedAt: null });
+    mockPrisma.organization.findUnique.mockResolvedValue({ isParent: false });
   });
 
   it("links the caller's OWN org in one transaction with via metadata and claims the invitation", async () => {
@@ -716,12 +717,45 @@ describe("POST /v1/client-invitations/:token/link-existing (public, signed in)",
   it("403 NOT_ADMIN for any role other than admin", async () => {
     const app = await buildApp();
     for (const role of ["manager", "agent", "superAdmin"]) {
-      mockPrisma.user.findUnique.mockResolvedValue({ organizationId: "own-org", role });
+      mockPrisma.user.findUnique.mockResolvedValue({ organizationId: "own-org", role, isActive: true, deletedAt: null });
       const res = await link(app);
       expect(res.statusCode).toBe(403);
       expect(res.json().error.code).toBe("NOT_ADMIN");
     }
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("403 NOT_ADMIN for an inactive or soft-deleted caller (same checks as a normal session), nothing linked", async () => {
+    const app = await buildApp();
+    for (const state of [{ isActive: false, deletedAt: null }, { isActive: true, deletedAt: new Date() }]) {
+      mockPrisma.user.findUnique.mockResolvedValue({ organizationId: "own-org", role: "admin", ...state });
+      const res = await link(app);
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.code).toBe("NOT_ADMIN");
+    }
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(mockLinkChild).not.toHaveBeenCalled();
+  });
+
+  it("401 UNAUTHORIZED for an admin-console bearer (typ admin), nothing touched", async () => {
+    mockVerifyBearer.mockResolvedValue({ userId: "acct-1", typ: "admin" });
+    const app = await buildApp();
+    const res = await link(app);
+    expect(res.statusCode).toBe(401);
+    expect(res.json().error.code).toBe("UNAUTHORIZED");
+    expect(mockPrisma.clientInvitation.findUnique).not.toHaveBeenCalled();
+    expect(mockLinkChild).not.toHaveBeenCalled();
+  });
+
+  it("409 CHILD_UNAVAILABLE for an organization that is itself a parent, before linkChild", async () => {
+    mockPrisma.organization.findUnique.mockResolvedValue({ isParent: true });
+    const app = await buildApp();
+    const res = await link(app);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe("CHILD_UNAVAILABLE");
+    expect(mockPrisma.organization.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "own-org" } }));
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(mockLinkChild).not.toHaveBeenCalled();
   });
 
   it("409 PARENT_UNAVAILABLE when the parent lost the capability (checked before the transaction)", async () => {

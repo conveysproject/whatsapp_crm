@@ -7,6 +7,7 @@ import { useBrand } from "@/hooks/useBrand";
 import { signInPath } from "@/lib/brand";
 import {
   FULL_READ_ACCESS_SENTENCE,
+  FULL_READ_ACCESS_EXISTING_SENTENCE,
   type AcceptForm, type AcceptViewMode, type ClientInvitationMeta, type LinkExistingView, type NewAccountForm,
 } from "@/lib/parent-orgs";
 
@@ -74,7 +75,9 @@ export function ClientAcceptView({
           </div>
         )}
         <h1 className="text-xl font-semibold text-gray-900">{`${meta.parentName} invited you to ${brand.name}`}</h1>
-        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{FULL_READ_ACCESS_SENTENCE}</p>
+        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          {mode === "signedIn" && linkExisting?.kind === "offer" ? FULL_READ_ACCESS_EXISTING_SENTENCE : FULL_READ_ACCESS_SENTENCE}
+        </p>
         {mode === "signedIn" && linkExisting?.kind === "offer" && (
           <div className="space-y-3">
             <p className="text-sm text-gray-500">Invited as <span className="font-medium text-gray-700">{meta.email}</span></p>

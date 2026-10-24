@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import type { CurrentUser } from "./can";
 import {
-  FULL_READ_ACCESS_SENTENCE, NOT_AVAILABLE_MESSAGE, ParentApiError, acceptClientInvitation, acceptClientInvitationNewAccount,
+  FULL_READ_ACCESS_SENTENCE, FULL_READ_ACCESS_EXISTING_SENTENCE, NOT_AVAILABLE_MESSAGE, ParentApiError, acceptClientInvitation, acceptClientInvitationNewAccount,
   acceptViewMode, buildAcceptBody, buildNewAccountAcceptBody, capabilityErrorMessage,
   confirmReducer, describeError, fetchParentDashboard, fetchParentLink, inviteClient, leaveParent, lastDaysRange, openChildAsAdmin, removeChild,
   revokeInvite, runConfirmed, setParentCapability, showClientsNav, showParentLinkCard, totalsFailureRate,
@@ -243,6 +243,9 @@ describe("link an existing workspace", () => {
     expect(linkExistingErrorMessage("NOT_ADMIN")).toMatch(/Ask your admin/);
     expect(linkExistingErrorMessage("CHILD_ALREADY_LINKED")).toMatch(/Leave it first/);
     expect(linkExistingErrorMessage("CHILD_UNAVAILABLE")).toMatch(/cannot be linked/);
+    expect(linkExistingErrorMessage("CHILD_UNAVAILABLE")).toMatch(/set up as a parent account cannot be linked as a client/);
+    expect(FULL_READ_ACCESS_EXISTING_SENTENCE).toMatch(/ALL existing conversations, contacts and settings/);
+    expect(FULL_READ_ACCESS_EXISTING_SENTENCE).toMatch(/open the workspace as an admin/);
     expect(linkExistingErrorMessage("PARENT_UNAVAILABLE")).toMatch(/no longer accept/);
     expect(linkExistingErrorMessage("EMAIL_MISMATCH")).toMatch(/different email/);
     expect(linkExistingErrorMessage("INVALID_TOKEN")).toMatch(/invalid or has expired/);

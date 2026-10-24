@@ -66,7 +66,12 @@ export default function AcceptClientInvitationPage(): JSX.Element {
       window.location.assign("/dashboard");
     } catch (err) {
       // Safety net: the profile lookup missed a workspace, so show the link prompt instead of a dead end.
-      if (err instanceof ParentApiError && err.code === "ALREADY_MEMBER") setWorkspace((w) => w ?? { role: "admin", hasParent: null });
+      if (err instanceof ParentApiError && err.code === "ALREADY_MEMBER") {
+        setWorkspace((w) => w ?? { role: "admin", hasParent: null });
+        setError(null); // the link prompt replaces the form: do not leave the old error under it
+        setBusy(false);
+        return;
+      }
       setError(err instanceof ParentApiError ? err.message : "Network error. Please try again.");
       setBusy(false);
     }

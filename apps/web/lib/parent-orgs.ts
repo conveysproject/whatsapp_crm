@@ -8,6 +8,9 @@ import { invitationNextStep, type InvitationStep } from "./auth/invitation";
 /** D12: shown wherever a client is invited or linked. Keep the wording identical on every surface. */
 export const FULL_READ_ACCESS_SENTENCE =
   "The inviting company will have full read access to the new account, including its conversations, contacts and settings, and can open it as an admin.";
+/** Link-existing offer: the workspace already has data, so say plainly that all of it becomes readable. */
+export const FULL_READ_ACCESS_EXISTING_SENTENCE =
+  "The inviting company will be able to read ALL existing conversations, contacts and settings of this workspace, and can open the workspace as an admin.";
 export const CONTENT_READ_LOGGED_NOTICE =
   "Reading messages is logged. Every time you load messages, a record is saved with your name, the client and the time, and the client can see it.";
 export const NOT_AVAILABLE_MESSAGE = "This feature is not available for your account.";
@@ -299,7 +302,8 @@ export function linkExistingView(workspace: OwnWorkspace | null): LinkExistingVi
 export const LINK_EXISTING_ERRORS: Record<string, string> = {
   NOT_ADMIN: "Only your workspace admin can link this workspace. Ask your admin to open this invitation.",
   CHILD_ALREADY_LINKED: "Your workspace is already linked to another company. Leave it first (Account Details), then open this invitation again.",
-  CHILD_UNAVAILABLE: "Your workspace cannot be linked right now. If it has clients of its own, they must be removed first.",
+  CHILD_UNAVAILABLE:
+    "Your workspace cannot be linked right now. If it has clients of its own, they must be removed first. A workspace that is set up as a parent account cannot be linked as a client.",
   PARENT_UNAVAILABLE: "The inviting company can no longer accept client accounts.",
   EMAIL_MISMATCH: "This invitation was sent to a different email address. Sign in with the invited email.",
   INVALID_TOKEN: "This invitation is invalid or has expired.",

@@ -5,7 +5,7 @@ import { ChildrenTable } from "./ChildrenTable";
 import { ClientAcceptView } from "./ClientAcceptView";
 import { InviteClientForm } from "./InviteClientForm";
 import { ParentLinkCardView } from "./ParentLinkCardView";
-import { FULL_READ_ACCESS_SENTENCE } from "@/lib/parent-orgs";
+import { FULL_READ_ACCESS_SENTENCE, FULL_READ_ACCESS_EXISTING_SENTENCE } from "@/lib/parent-orgs";
 
 const noop = () => undefined;
 const child = (orgId: string, name: string, over: Record<string, unknown> = {}) => ({
@@ -90,7 +90,7 @@ describe("ClientAcceptView", () => {
   });
   it("signed in with an own workspace (offer): shows the access warning, the prompt and a confirm button, no new-account form", () => {
     const html = renderToStaticMarkup(h(ClientAcceptView, { ...base, mode: "signedIn", linkExisting: { kind: "offer" }, onLinkExisting: noop }));
-    expect(html).toContain(FULL_READ_ACCESS_SENTENCE);
+    expect(html).toContain(FULL_READ_ACCESS_EXISTING_SENTENCE);
     expect(html).toContain("Link my existing workspace to Acme Agency");
     expect(html).not.toContain("Your full name");
     expect(html).not.toContain("Organization name");
