@@ -4,10 +4,10 @@ import { useReducer, useState, type JSX } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { ORG_FLAGS_QUERY_KEY, useOrganization } from "@/hooks/useOrganization";
-import { confirmReducer, describeError, fetchParentLink, leaveParent, runConfirmed, showParentLinkCard } from "@/lib/parent-orgs";
+import { confirmReducer, describeError, fetchParentLink, hasParentLinkContent, leaveParent, runConfirmed, showParentLinkCard } from "@/lib/parent-orgs";
 import { ParentLinkCardView } from "./ParentLinkCardView";
 
-/** Account Details card. Renders nothing unless the org has a parent and the user is an org admin. */
+/** Account Details card. Org admins only; renders nothing unless the org has a parent or a history of past ones. */
 export function ParentLinkCard(): JSX.Element | null {
   const { user } = useCurrentUser();
   const { org } = useOrganization();
@@ -17,7 +17,7 @@ export function ParentLinkCard(): JSX.Element | null {
   const [gate, dispatch] = useReducer(confirmReducer, "idle");
   const [error, setError] = useState<string | null>(null);
 
-  if (!visible || isError || !data?.parent) return null;
+  if (!visible || isError || !data || !hasParentLinkContent(data)) return null;
 
   async function confirm() {
     setError(null);
@@ -37,7 +37,8 @@ export function ParentLinkCard(): JSX.Element | null {
 
   return (
     <ParentLinkCardView
-      parentName={data.parent.name}
+      parentName={data.parent?.name ?? null}
+      pastParents={data.pastParents}
       sessions={data.sessions}
       contentReads={data.contentReads}
       gate={gate}

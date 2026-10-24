@@ -22,9 +22,14 @@ export function showClientsNav(user: CurrentUser | null | undefined, org: OrgFla
   return !!user && !!org && org.isParent === true && isAdmin(user);
 }
 
-/** The "Linked to" card on the child side: org admins only (the API allows only the admin role). */
+/** Whether to ask the API for the "Linked to" data: org admins only (the API allows only the admin role). */
 export function showParentLinkCard(user: CurrentUser | null | undefined, org: OrgFlags | null | undefined): boolean {
-  return !!user && !!org && org.hasParent === true && user.role === "admin";
+  return !!user && !!org && user.role === "admin";
+}
+
+/** The card itself shows only with a current parent or a history of past ones. */
+export function hasParentLinkContent(link: { parent: unknown; pastParents: readonly unknown[] } | null | undefined): boolean {
+  return !!link && (link.parent !== null || link.pastParents.length > 0);
 }
 
 export class ParentApiError extends Error {
@@ -111,7 +116,24 @@ export interface ClientInvite { id: string; email: string; status: string; expir
 export interface ParentSession { id: string; startedAt: string; endedAt: string | null; mode: string; actorName: string }
 /** D13: one parent message read (when, who, how many messages); never the messages themselves. */
 export interface ParentContentRead { at: string; actorName: string; count: number | null }
-export interface ParentLink { parent: { name: string } | null; sessions: ParentSession[]; contentReads: ParentContentRead[] }
+/** One earlier link of this organization: who the parent was, when, and who ended it. Names only, never ids. */
+export interface PastParent { parentName: string; linkedAt: string | null; unlinkedAt: string; unlinkedBy: "parent" | "child" }
+export interface ParentLink {
+  parent: { name: string } | null;
+  pastParents: PastParent[];
+  sessions: ParentSession[];
+  contentReads: ParentContentRead[];
+}
+
+const dayFormat = (iso: string): string =>
+  new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+/** One plain line for the past-parents list. */
+export function describePastParent(p: PastParent): string {
+  const ended = p.unlinkedBy === "child" ? "you left" : `${p.parentName} removed you`;
+  return p.linkedAt
+    ? `Linked ${dayFormat(p.linkedAt)}, ended ${dayFormat(p.unlinkedAt)} (${ended})`
+    : `Ended ${dayFormat(p.unlinkedAt)} (${ended})`;
+}
 
 export interface DateRange { from: string; to: string }
 export const DEFAULT_RANGE_DAYS = 30;
@@ -179,8 +201,8 @@ export async function openChildAsAdmin(child: { orgId: string; name: string }, d
 
 // ── Child side ─────────────────────────────────────────────────────────────────────────────
 export async function fetchParentLink(): Promise<ParentLink> {
-  const data = (await call<{ data: Omit<ParentLink, "contentReads"> & { contentReads?: ParentContentRead[] } }>("/organization/parent-link")).data;
-  return { ...data, contentReads: data.contentReads ?? [] };
+  const data = (await call<{ data: Omit<ParentLink, "contentReads" | "pastParents"> & { contentReads?: ParentContentRead[]; pastParents?: PastParent[] } }>("/organization/parent-link")).data;
+  return { ...data, contentReads: data.contentReads ?? [], pastParents: data.pastParents ?? [] };
 }
 export async function leaveParent(): Promise<void> {
   await call("/organization/leave-parent", { method: "POST" });
@@ -232,6 +254,72 @@ export async function acceptClientInvitation(apiBase: string, token: string, acc
   if (!res.ok) {
     const e = await readError(res);
     throw new ParentApiError(e.status, e.code, ACCEPT_ERRORS[e.code] ?? e.message);
+  }
+}
+
+// ── Linking an existing workspace (docs/prd-link-existing-orgs.md) ─────────────────────────
+/** The signed-in account's own workspace, as far as the accept page needs it. */
+export interface OwnWorkspace { role: string; hasParent: boolean | null }
+
+/**
+ * The signed-in account's own workspace, or null when it has none (or on any failure: the page then shows
+ * the normal accept form, and the accept route's 409 ALREADY_MEMBER stays the safety net). Uses the account's
+ * own bearer on its own profile and organization endpoints, so the public preview reveals nothing new.
+ */
+export async function fetchOwnWorkspace(apiBase: string, accessToken: string): Promise<OwnWorkspace | null> {
+  const base = apiBase.replace(/\/$/, "");
+  const headers = { Authorization: `Bearer ${accessToken}` };
+  try {
+    const me = await fetch(`${base}/v1/users/me`, { headers });
+    if (!me.ok) return null;
+    const role = ((await me.json()) as { data?: { role?: unknown } }).data?.role;
+    if (typeof role !== "string") return null;
+    let hasParent: boolean | null = null;
+    const org = await fetch(`${base}/v1/organizations/me`, { headers }).catch(() => null);
+    if (org?.ok) {
+      const flag = ((await org.json()) as { data?: { hasParent?: unknown } }).data?.hasParent;
+      if (typeof flag === "boolean") hasParent = flag;
+    }
+    return { role, hasParent };
+  } catch {
+    return null;
+  }
+}
+
+export type LinkExistingView = { kind: "create" } | { kind: "offer" } | { kind: "blocked"; message: string };
+
+/** What the signed-in invitee sees: the normal form, the link prompt, or a plain reason why not. */
+export function linkExistingView(workspace: OwnWorkspace | null): LinkExistingView {
+  if (!workspace) return { kind: "create" };
+  if (workspace.role !== "admin") return { kind: "blocked", message: LINK_EXISTING_ERRORS["NOT_ADMIN"] as string };
+  if (workspace.hasParent === true) return { kind: "blocked", message: LINK_EXISTING_ERRORS["CHILD_ALREADY_LINKED"] as string };
+  return { kind: "offer" };
+}
+
+export const LINK_EXISTING_ERRORS: Record<string, string> = {
+  NOT_ADMIN: "Only your workspace admin can link this workspace. Ask your admin to open this invitation.",
+  CHILD_ALREADY_LINKED: "Your workspace is already linked to another company. Leave it first (Account Details), then open this invitation again.",
+  CHILD_UNAVAILABLE: "Your workspace cannot be linked right now. If it has clients of its own, they must be removed first.",
+  PARENT_UNAVAILABLE: "The inviting company can no longer accept client accounts.",
+  EMAIL_MISMATCH: "This invitation was sent to a different email address. Sign in with the invited email.",
+  INVALID_TOKEN: "This invitation is invalid or has expired.",
+  NO_WORKSPACE: "This account has no workspace yet. Accept the invitation to create one.",
+  UNAUTHORIZED: "Please sign in to accept this invitation.",
+  IMPERSONATION_BLOCKED: "This cannot be done while viewing as another user.",
+};
+export function linkExistingErrorMessage(code: string | undefined, fallback = "Something went wrong. Please try again."): string {
+  return (code && LINK_EXISTING_ERRORS[code]) || fallback;
+}
+
+/** Confirm linking the caller's own workspace to the inviting company. No body: the server picks the workspace. */
+export async function linkExistingWorkspace(apiBase: string, token: string, accessToken: string): Promise<void> {
+  const res = await fetch(`${apiBase.replace(/\/$/, "")}/v1/client-invitations/${encodeURIComponent(token)}/link-existing`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) {
+    const e = await readError(res);
+    throw new ParentApiError(e.status, e.code, linkExistingErrorMessage(e.code));
   }
 }
 

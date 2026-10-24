@@ -7,7 +7,7 @@ import { useBrand } from "@/hooks/useBrand";
 import { signInPath } from "@/lib/brand";
 import {
   FULL_READ_ACCESS_SENTENCE,
-  type AcceptForm, type AcceptViewMode, type ClientInvitationMeta, type NewAccountForm,
+  type AcceptForm, type AcceptViewMode, type ClientInvitationMeta, type LinkExistingView, type NewAccountForm,
 } from "@/lib/parent-orgs";
 
 const input = "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500";
@@ -22,7 +22,7 @@ const brandButton = "w-full bg-brand-600 text-white py-2.5 rounded-lg text-sm fo
  * - signIn: an account already exists for the invited email, so the person signs in first and comes back.
  */
 export function ClientAcceptView({
-  meta, mode, busy, error, redirectPath, onSubmit, onCreateAccount,
+  meta, mode, busy, error, redirectPath, onSubmit, onCreateAccount, linkExisting, onLinkExisting,
 }: {
   meta: ClientInvitationMeta;
   mode: AcceptViewMode;
@@ -31,6 +31,9 @@ export function ClientAcceptView({
   redirectPath: string;
   onSubmit: (form: AcceptForm) => void;
   onCreateAccount: (form: NewAccountForm) => void;
+  /** Signed in with a workspace of their own: the link prompt (or a plain reason) replaces the new-account form. */
+  linkExisting?: LinkExistingView;
+  onLinkExisting?: () => void;
 }): JSX.Element {
   const [fullName, setFullName] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -72,7 +75,26 @@ export function ClientAcceptView({
         )}
         <h1 className="text-xl font-semibold text-gray-900">{`${meta.parentName} invited you to ${brand.name}`}</h1>
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{FULL_READ_ACCESS_SENTENCE}</p>
-        {mode === "signedIn" && (
+        {mode === "signedIn" && linkExisting?.kind === "offer" && (
+          <div className="space-y-3">
+            <p className="text-sm text-gray-500">Invited as <span className="font-medium text-gray-700">{meta.email}</span></p>
+            <p className="text-sm text-gray-700">
+              You already have a workspace. You can link it to {meta.parentName} instead of creating a new one.
+              Your data, users and WhatsApp number stay as they are, and you can leave at any time.
+            </p>
+            {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+            <button type="button" onClick={onLinkExisting} disabled={busy} className={btn}>
+              {busy ? "Linking..." : `Link my existing workspace to ${meta.parentName}`}
+            </button>
+          </div>
+        )}
+        {mode === "signedIn" && linkExisting?.kind === "blocked" && (
+          <div className="space-y-3">
+            <p role="alert" className="text-sm text-gray-700">{linkExisting.message}</p>
+            {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          </div>
+        )}
+        {mode === "signedIn" && (!linkExisting || linkExisting.kind === "create") && (
           <form onSubmit={submit} className="space-y-3">
             <p className="text-sm text-gray-500">Invited as <span className="font-medium text-gray-700">{meta.email}</span></p>
             <input type="text" required placeholder="Your full name" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} className={input} />

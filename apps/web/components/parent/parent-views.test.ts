@@ -88,6 +88,24 @@ describe("ClientAcceptView", () => {
     expect(html).toContain("Mobile number (optional)");
     expect(html).toContain('value="me@client.io"');
   });
+  it("signed in with an own workspace (offer): shows the access warning, the prompt and a confirm button, no new-account form", () => {
+    const html = renderToStaticMarkup(h(ClientAcceptView, { ...base, mode: "signedIn", linkExisting: { kind: "offer" }, onLinkExisting: noop }));
+    expect(html).toContain(FULL_READ_ACCESS_SENTENCE);
+    expect(html).toContain("Link my existing workspace to Acme Agency");
+    expect(html).not.toContain("Your full name");
+    expect(html).not.toContain("Organization name");
+  });
+  it("signed in with an own workspace that cannot link: a plain reason, no button, no form", () => {
+    const html = renderToStaticMarkup(h(ClientAcceptView, { ...base, mode: "signedIn", linkExisting: { kind: "blocked", message: "Ask your admin." } }));
+    expect(html).toContain("Ask your admin.");
+    expect(html).not.toContain("Link my existing workspace");
+    expect(html).not.toContain("Your full name");
+  });
+  it("the default signed-in page is unchanged when there is no own workspace", () => {
+    const plain = renderToStaticMarkup(h(ClientAcceptView, { ...base, mode: "signedIn" }));
+    expect(renderToStaticMarkup(h(ClientAcceptView, { ...base, mode: "signedIn", linkExisting: { kind: "create" }, onLinkExisting: noop }))).toBe(plain);
+    expect(plain).not.toContain("Link my existing workspace");
+  });
   it("never links to the generic sign-up page (it would create an unlinked workspace)", () => {
     for (const mode of ["signedIn", "signIn", "newAccount"] as const) {
       expect(renderToStaticMarkup(h(ClientAcceptView, { ...base, mode }))).not.toContain("/sign-up");
@@ -104,7 +122,7 @@ describe("ParentLinkCardView", () => {
     { at: "2026-10-19T08:00:00.000Z", actorName: "Rita Reader", count: 25 },
     { at: "2026-10-18T08:00:00.000Z", actorName: "Parent user", count: null },
   ];
-  const props = { parentName: "Acme Agency", sessions, contentReads, gate: "idle" as const, error: null, onLeave: noop, onConfirm: noop, onCancel: noop };
+  const props = { parentName: "Acme Agency", pastParents: [], sessions, contentReads, gate: "idle" as const, error: null, onLeave: noop, onConfirm: noop, onCancel: noop };
   it("D13: lists the parent's recent message reads under the sessions", () => {
     const html = renderToStaticMarkup(h(ParentLinkCardView, props));
     expect(html).toContain("Recent message reads by Acme Agency");
@@ -128,6 +146,21 @@ describe("ParentLinkCardView", () => {
   });
   it("shows an empty state without sessions", () => {
     expect(renderToStaticMarkup(h(ParentLinkCardView, { ...props, sessions: [] }))).toContain("No sessions yet.");
+  });
+  it("lists past parents with who ended the link", () => {
+    const pastParents = [{ parentName: "Old Agency", linkedAt: "2026-10-01T10:00:00.000Z", unlinkedAt: "2026-10-05T10:00:00.000Z", unlinkedBy: "child" as const }];
+    const html = renderToStaticMarkup(h(ParentLinkCardView, { ...props, pastParents }));
+    expect(html).toContain("Past parents");
+    expect(html).toContain("Old Agency");
+    expect(html).toContain("you left");
+    expect(renderToStaticMarkup(h(ParentLinkCardView, props))).not.toContain("Past parents");
+  });
+  it("with no current parent it shows only the history, and no leave button", () => {
+    const pastParents = [{ parentName: "Old Agency", linkedAt: null, unlinkedAt: "2026-10-05T10:00:00.000Z", unlinkedBy: "parent" as const }];
+    const html = renderToStaticMarkup(h(ParentLinkCardView, { ...props, parentName: null, pastParents }));
+    expect(html).toContain("Old Agency removed you");
+    expect(html).not.toContain("Leave ");
+    expect(html).not.toContain("Recent sessions by");
   });
   it("Leave shows a confirmation only after it is requested", () => {
     expect(renderToStaticMarkup(h(ParentLinkCardView, props))).not.toContain('role="dialog"');
