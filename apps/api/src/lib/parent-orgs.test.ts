@@ -118,6 +118,25 @@ describe("linkChild", () => {
     });
   });
 
+  it("stores optional metadata on the 'linked' audit row; without it the row has no metadata key", async () => {
+    const a = makePrisma({ orgs: { p1: okParent, c1: freeChild } });
+    await linkChild(a.prisma, "p1", "c1", "u1", { via: "invitation_existing_org" });
+    expect(a.tx.parentAuditEvent.create).toHaveBeenCalledWith({
+      data: {
+        parentOrganizationId: "p1",
+        childOrganizationId: "c1",
+        actorUserId: "u1",
+        action: "linked",
+        metadata: { via: "invitation_existing_org" },
+      },
+    });
+    const b = makePrisma({ orgs: { p1: okParent, c1: freeChild } });
+    await linkChild(b.prisma, "p1", "c1", "u1");
+    expect(b.tx.parentAuditEvent.create).toHaveBeenCalledWith({
+      data: { parentOrganizationId: "p1", childOrganizationId: "c1", actorUserId: "u1", action: "linked" },
+    });
+  });
+
   // Prisma's interactive-transaction client has $transaction (nested = savepoint); model it as
   // a client whose $transaction runs the callback on itself.
   function asTxClient(tx: Record<string, unknown>) {

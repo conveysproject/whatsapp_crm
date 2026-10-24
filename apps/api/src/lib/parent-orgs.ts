@@ -63,7 +63,8 @@ export async function linkChild(
   client: PrismaClient | Prisma.TransactionClient,
   parentOrgId: string,
   childOrgId: string,
-  actorUserId: string | null
+  actorUserId: string | null,
+  metadata?: Record<string, unknown>
 ): Promise<void> {
   if (parentOrgId === childOrgId) throw new ParentLinkError("SELF_LINK");
   const run = async (tx: Prisma.TransactionClient) => {
@@ -85,7 +86,13 @@ export async function linkChild(
     });
     if (r.count !== 1) throw new ParentLinkError("CHILD_ALREADY_LINKED");
     await tx.parentAuditEvent.create({
-      data: { parentOrganizationId: parentOrgId, childOrganizationId: childOrgId, actorUserId, action: "linked" },
+      data: {
+        parentOrganizationId: parentOrgId,
+        childOrganizationId: childOrgId,
+        actorUserId,
+        action: "linked",
+        ...(metadata ? { metadata: metadata as Prisma.InputJsonObject } : {}),
+      },
     });
   };
   await client.$transaction(run);

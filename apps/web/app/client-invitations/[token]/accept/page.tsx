@@ -9,7 +9,7 @@ import { parseBrand } from "@/lib/brand";
 import { ClientAcceptMessage, ClientAcceptView } from "@/components/parent/ClientAcceptView";
 import {
   NOT_AVAILABLE_MESSAGE, ParentApiError, acceptClientInvitation, acceptClientInvitationNewAccount, acceptViewMode,
-  fetchClientInvitation, type AcceptForm, type ClientInvitationMeta, type NewAccountForm,
+  fetchClientInvitation, fetchOwnWorkspace, linkExistingView, linkExistingWorkspace, type AcceptForm, type ClientInvitationMeta, type NewAccountForm, type OwnWorkspace,
 } from "@/lib/parent-orgs";
 
 const API_URL = process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000";
@@ -21,6 +21,8 @@ export default function AcceptClientInvitationPage(): JSX.Element {
   const [metaError, setMetaError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The signed-in account's own workspace (null: none). Read with its own bearer, never from the public preview.
+  const [workspace, setWorkspace] = useState<OwnWorkspace | null>(null);
 
   useEffect(() => {
     void fetchClientInvitation(API_URL, token)
@@ -33,6 +35,26 @@ export default function AcceptClientInvitationPage(): JSX.Element {
       });
   }, [token]);
 
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) return;
+    void getToken().then((t) => (t ? fetchOwnWorkspace(API_URL, t) : null)).then(setWorkspace).catch(() => setWorkspace(null));
+  }, [isLoaded, isSignedIn, getToken]);
+
+  // Signed in with a workspace of their own: explicit confirm, then the server links THEIR workspace.
+  async function linkExisting() {
+    setBusy(true);
+    setError(null);
+    try {
+      const accessToken = await getToken();
+      if (!accessToken) throw new ParentApiError(401, "UNAUTHORIZED", "Please sign in to accept this invitation.");
+      await linkExistingWorkspace(API_URL, token, accessToken);
+      window.location.assign("/dashboard");
+    } catch (err) {
+      setError(err instanceof ParentApiError ? err.message : "Network error. Please try again.");
+      setBusy(false);
+    }
+  }
+
   // Signed in (an account without a workspace yet): bearer call to the existing accept route.
   async function accept(form: AcceptForm) {
     setBusy(true);
@@ -43,6 +65,13 @@ export default function AcceptClientInvitationPage(): JSX.Element {
       await acceptClientInvitation(API_URL, token, accessToken, form);
       window.location.assign("/dashboard");
     } catch (err) {
+      // Safety net: the profile lookup missed a workspace, so show the link prompt instead of a dead end.
+      if (err instanceof ParentApiError && err.code === "ALREADY_MEMBER") {
+        setWorkspace((w) => w ?? { role: "admin", hasParent: null });
+        setError(null); // the link prompt replaces the form: do not leave the old error under it
+        setBusy(false);
+        return;
+      }
       setError(err instanceof ParentApiError ? err.message : "Network error. Please try again.");
       setBusy(false);
     }
@@ -87,6 +116,8 @@ export default function AcceptClientInvitationPage(): JSX.Element {
         redirectPath={`/client-invitations/${encodeURIComponent(token)}/accept`}
         onSubmit={(form) => { void accept(form); }}
         onCreateAccount={(form) => { void createAccount(form); }}
+        linkExisting={linkExistingView(workspace)}
+        onLinkExisting={() => { void linkExisting(); }}
       />
     </BrandedShell>
   );

@@ -627,3 +627,182 @@ describe("POST /v1/client-invitations/:token/accept (public, signed in)", () => 
     expect(tokenParamsSchema.properties.token.maxLength).toBe(200);
   });
 });
+
+describe("POST /v1/client-invitations/:token/link-existing (public, signed in)", () => {
+  const link = (app: FastifyInstance, headers: Record<string, string> = {}) =>
+    app.inject({ method: "POST", url: "/v1/client-invitations/tok-1/link-existing", headers });
+
+  beforeEach(() => {
+    mockVerifyBearer.mockResolvedValue({ userId: "acct-1", typ: "user" });
+    mockPrisma.clientInvitation.findUnique.mockResolvedValue(invite);
+    mockPrisma.authAccount.findUnique.mockResolvedValue({ email: "client@example.com" });
+    mockPrisma.user.findUnique.mockResolvedValue({ organizationId: "own-org", role: "admin", isActive: true, deletedAt: null });
+    mockPrisma.organization.findUnique.mockResolvedValue({ isParent: false });
+  });
+
+  it("links the caller's OWN org in one transaction with via metadata and claims the invitation", async () => {
+    const app = await buildApp();
+    const res = await link(app);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ data: { organizationId: "own-org" } });
+    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(mockLinkChild).toHaveBeenCalledWith(mockPrisma, "org-1", "own-org", "acct-1", { via: "invitation_existing_org" });
+    expect(mockPrisma.clientInvitation.updateMany).toHaveBeenCalledWith({
+      where: { id: "inv-1", status: "pending", expiresAt: { gt: expect.any(Date) } },
+      data: { status: "accepted", acceptedOrgId: "own-org" },
+    });
+    expect(mockPrisma.user.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "acct-1" } }));
+    expect(mockCreateWorkspace).not.toHaveBeenCalled();
+  });
+
+  it("ignores any org id in the body or query: the org always comes from the caller's users row", async () => {
+    const app = await buildApp();
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/client-invitations/tok-1/link-existing?organizationId=victim",
+      payload: { organizationId: "victim", childId: "victim" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(mockLinkChild.mock.calls[0]![2]).toBe("own-org");
+  });
+
+  it("401 when not signed in, nothing touched", async () => {
+    mockVerifyBearer.mockRejectedValue(new Error("no"));
+    const app = await buildApp();
+    const res = await link(app);
+    expect(res.statusCode).toBe(401);
+    expect(mockPrisma.clientInvitation.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("403 IMPERSONATION_BLOCKED when an impersonation header is present, nothing touched", async () => {
+    const app = await buildApp();
+    const res = await link(app, { "x-impersonate-token": "test-token" });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.code).toBe("IMPERSONATION_BLOCKED");
+    expect(mockVerifyBearer).not.toHaveBeenCalled();
+    expect(mockLinkChild).not.toHaveBeenCalled();
+  });
+
+  it("400 INVALID_TOKEN for unknown, used, revoked, expired (same as accept)", async () => {
+    const app = await buildApp();
+    for (const row of [null, { ...invite, status: "accepted" }, { ...invite, status: "revoked" }, { ...invite, expiresAt: past }]) {
+      mockPrisma.clientInvitation.findUnique.mockResolvedValue(row);
+      const res = await link(app);
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe("INVALID_TOKEN");
+    }
+    expect(mockLinkChild).not.toHaveBeenCalled();
+  });
+
+  it("403 EMAIL_MISMATCH before any workspace lookup (case-insensitive match passes)", async () => {
+    const app = await buildApp();
+    mockPrisma.authAccount.findUnique.mockResolvedValue({ email: "other@example.com" });
+    const res = await link(app);
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.code).toBe("EMAIL_MISMATCH");
+    expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+    mockPrisma.authAccount.findUnique.mockResolvedValue({ email: "CLIENT@example.com" });
+    expect((await link(app)).statusCode).toBe(200);
+  });
+
+  it("409 NO_WORKSPACE when the account has no users row", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+    const app = await buildApp();
+    const res = await link(app);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe("NO_WORKSPACE");
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("403 NOT_ADMIN for any role other than admin", async () => {
+    const app = await buildApp();
+    for (const role of ["manager", "agent", "superAdmin"]) {
+      mockPrisma.user.findUnique.mockResolvedValue({ organizationId: "own-org", role, isActive: true, deletedAt: null });
+      const res = await link(app);
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.code).toBe("NOT_ADMIN");
+    }
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("403 NOT_ADMIN for an inactive or soft-deleted caller (same checks as a normal session), nothing linked", async () => {
+    const app = await buildApp();
+    for (const state of [{ isActive: false, deletedAt: null }, { isActive: true, deletedAt: new Date() }]) {
+      mockPrisma.user.findUnique.mockResolvedValue({ organizationId: "own-org", role: "admin", ...state });
+      const res = await link(app);
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.code).toBe("NOT_ADMIN");
+    }
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(mockLinkChild).not.toHaveBeenCalled();
+  });
+
+  it("401 UNAUTHORIZED for an admin-console bearer (typ admin), nothing touched", async () => {
+    mockVerifyBearer.mockResolvedValue({ userId: "acct-1", typ: "admin" });
+    const app = await buildApp();
+    const res = await link(app);
+    expect(res.statusCode).toBe(401);
+    expect(res.json().error.code).toBe("UNAUTHORIZED");
+    expect(mockPrisma.clientInvitation.findUnique).not.toHaveBeenCalled();
+    expect(mockLinkChild).not.toHaveBeenCalled();
+  });
+
+  it("409 CHILD_UNAVAILABLE for an organization that is itself a parent, before linkChild", async () => {
+    mockPrisma.organization.findUnique.mockResolvedValue({ isParent: true });
+    const app = await buildApp();
+    const res = await link(app);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe("CHILD_UNAVAILABLE");
+    expect(mockPrisma.organization.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "own-org" } }));
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(mockLinkChild).not.toHaveBeenCalled();
+  });
+
+  it("409 PARENT_UNAVAILABLE when the parent lost the capability (checked before the transaction)", async () => {
+    mockCanBeParent.mockResolvedValue(false);
+    const app = await buildApp();
+    const res = await link(app);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe("PARENT_UNAVAILABLE");
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("maps link errors: parent codes -> PARENT_UNAVAILABLE, child codes -> CHILD_UNAVAILABLE; nothing claimed", async () => {
+    const { ParentLinkError } = await import("../lib/parent-orgs.js");
+    const app = await buildApp();
+    const cases: Array<[ConstructorParameters<typeof ParentLinkError>[0], string]> = [
+      ["PARENT_NOT_ENABLED", "PARENT_UNAVAILABLE"],
+      ["PARENT_HAS_PARENT", "PARENT_UNAVAILABLE"],
+      ["CHILD_ALREADY_LINKED", "CHILD_UNAVAILABLE"],
+      ["CHILD_HAS_CHILDREN", "CHILD_UNAVAILABLE"],
+    ];
+    for (const [code, expected] of cases) {
+      mockLinkChild.mockRejectedValueOnce(new ParentLinkError(code));
+      const res = await link(app);
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.code).toBe(expected);
+    }
+    expect(mockPrisma.clientInvitation.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("losing a concurrent claim (count 0) rolls back the link: generic 400", async () => {
+    mockPrisma.clientInvitation.updateMany.mockResolvedValue({ count: 0 });
+    const app = await buildApp();
+    const res = await link(app);
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe("INVALID_TOKEN");
+  });
+
+  it("an unexpected link failure surfaces as 500", async () => {
+    mockLinkChild.mockRejectedValue(new Error("db down"));
+    const app = await buildApp();
+    expect((await link(app)).statusCode).toBe(500);
+  });
+
+  it("an over-long token never reaches a lookup", async () => {
+    const app = await buildApp();
+    const res = await app.inject({ method: "POST", url: `/v1/client-invitations/${"x".repeat(201)}/link-existing` });
+    expect(res.statusCode).toBeGreaterThanOrEqual(400);
+    expect(mockPrisma.clientInvitation.findUnique).not.toHaveBeenCalled();
+  });
+});

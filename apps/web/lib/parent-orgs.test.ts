@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import type { CurrentUser } from "./can";
 import {
-  FULL_READ_ACCESS_SENTENCE, NOT_AVAILABLE_MESSAGE, ParentApiError, acceptClientInvitation, acceptClientInvitationNewAccount,
+  FULL_READ_ACCESS_SENTENCE, FULL_READ_ACCESS_EXISTING_SENTENCE, NOT_AVAILABLE_MESSAGE, ParentApiError, acceptClientInvitation, acceptClientInvitationNewAccount,
   acceptViewMode, buildAcceptBody, buildNewAccountAcceptBody, capabilityErrorMessage,
   confirmReducer, describeError, fetchParentDashboard, fetchParentLink, inviteClient, leaveParent, lastDaysRange, openChildAsAdmin, removeChild,
   revokeInvite, runConfirmed, setParentCapability, showClientsNav, showParentLinkCard, totalsFailureRate,
+  describePastParent, fetchOwnWorkspace, hasParentLinkContent, linkExistingErrorMessage, linkExistingView, linkExistingWorkspace,
+  type PastParent,
 } from "./parent-orgs";
 
 const user = (role: string): CurrentUser => ({ id: "u", organizationId: "o", fullName: "U", email: "u@x.io", role, permissions: {} });
@@ -28,14 +30,6 @@ describe("showClientsNav", () => {
   it("is hidden for non-admins, even in a parent org", () => {
     for (const role of ["manager", "agent", "whatsappAdmin"]) expect(showClientsNav(user(role), { isParent: true })).toBe(false);
     expect(showClientsNav(null, { isParent: true })).toBe(false);
-  });
-});
-
-describe("showParentLinkCard", () => {
-  it("shows only to the admin of a child org", () => {
-    expect(showParentLinkCard(user("admin"), { hasParent: true })).toBe(true);
-    expect(showParentLinkCard(user("manager"), { hasParent: true })).toBe(false);
-    expect(showParentLinkCard(user("admin"), { hasParent: false })).toBe(false);
   });
 });
 
@@ -230,5 +224,102 @@ describe("super admin capability messages", () => {
     expect(capabilityErrorMessage("IS_CHILD")).toMatch(/client of another organization/);
     expect(capabilityErrorMessage("HAS_CHILDREN")).toMatch(/still has clients/);
     expect(capabilityErrorMessage("OTHER")).toBe("Could not update this setting.");
+  });
+});
+
+describe("link an existing workspace", () => {
+  const ws = (role: string, hasParent: boolean | null) => ({ role, hasParent });
+
+  it("view model: no workspace -> normal form; admin of an unlinked org -> offer; others -> a plain reason", () => {
+    expect(linkExistingView(null)).toEqual({ kind: "create" });
+    expect(linkExistingView(ws("admin", false))).toEqual({ kind: "offer" });
+    expect(linkExistingView(ws("admin", null))).toEqual({ kind: "offer" }); // unknown: the server decides
+    expect(linkExistingView(ws("manager", false))).toEqual({ kind: "blocked", message: expect.stringMatching(/workspace admin/) });
+    expect(linkExistingView(ws("agent", true))).toEqual({ kind: "blocked", message: expect.stringMatching(/workspace admin/) });
+    expect(linkExistingView(ws("admin", true))).toEqual({ kind: "blocked", message: expect.stringMatching(/Leave it first/) });
+  });
+
+  it("maps every API error code to a plain message", () => {
+    expect(linkExistingErrorMessage("NOT_ADMIN")).toMatch(/Ask your admin/);
+    expect(linkExistingErrorMessage("CHILD_ALREADY_LINKED")).toMatch(/Leave it first/);
+    expect(linkExistingErrorMessage("CHILD_UNAVAILABLE")).toMatch(/cannot be linked/);
+    expect(linkExistingErrorMessage("CHILD_UNAVAILABLE")).toMatch(/set up as a parent account cannot be linked as a client/);
+    expect(FULL_READ_ACCESS_EXISTING_SENTENCE).toMatch(/ALL existing conversations, contacts and settings/);
+    expect(FULL_READ_ACCESS_EXISTING_SENTENCE).toMatch(/open the workspace as an admin/);
+    expect(linkExistingErrorMessage("PARENT_UNAVAILABLE")).toMatch(/no longer accept/);
+    expect(linkExistingErrorMessage("EMAIL_MISMATCH")).toMatch(/different email/);
+    expect(linkExistingErrorMessage("INVALID_TOKEN")).toMatch(/invalid or has expired/);
+    expect(linkExistingErrorMessage("NO_WORKSPACE")).toMatch(/no workspace/);
+    expect(linkExistingErrorMessage("UNAUTHORIZED")).toMatch(/sign in/i);
+    expect(linkExistingErrorMessage("IMPERSONATION_BLOCKED")).toMatch(/another user/);
+    expect(linkExistingErrorMessage("WHATEVER")).toMatch(/Something went wrong/);
+  });
+
+  it("posts with the bearer to the link-existing route and no body", async () => {
+    const f = stubFetch(200, { data: { organizationId: "o1" } });
+    await linkExistingWorkspace("http://api.test/", "tk 1", "access-tok");
+    const [url, init] = f.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("http://api.test/v1/client-invitations/tk%201/link-existing");
+    expect(init.method).toBe("POST");
+    expect((init.headers as Record<string, string>)["Authorization"]).toBe("Bearer access-tok");
+    expect(init.body).toBeUndefined();
+  });
+
+  it("a failed confirm throws the plain message for its code", async () => {
+    stubFetch(409, { error: { code: "CHILD_ALREADY_LINKED", message: "raw server text" } });
+    await expect(linkExistingWorkspace("http://api.test", "t", "a")).rejects.toMatchObject({
+      code: "CHILD_ALREADY_LINKED",
+      message: expect.stringMatching(/Leave it first/),
+    });
+  });
+
+  it("fetchOwnWorkspace: role from the own profile, hasParent from the own org; null when there is no workspace", async () => {
+    const f = vi.fn(async (url: unknown) =>
+      String(url).endsWith("/v1/users/me")
+        ? new Response(JSON.stringify({ data: { role: "admin" } }), { status: 200 })
+        : new Response(JSON.stringify({ data: { hasParent: false } }), { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    expect(await fetchOwnWorkspace("http://api.test", "tok")).toEqual({ role: "admin", hasParent: false });
+    expect((f.mock.calls[0]![1] as RequestInit).headers).toEqual({ Authorization: "Bearer tok" });
+    stubFetch(404, { error: { code: "USER_NOT_FOUND" } });
+    expect(await fetchOwnWorkspace("http://api.test", "tok")).toBeNull();
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("net"); }));
+    expect(await fetchOwnWorkspace("http://api.test", "tok")).toBeNull();
+  });
+
+  it("the new prompt reuses the shared access warning sentence", () => {
+    expect(FULL_READ_ACCESS_SENTENCE).toMatch(/full read access/);
+  });
+});
+
+describe("past parents", () => {
+  const past = (over: Partial<PastParent> = {}): PastParent => ({
+    parentName: "Alpha Agency", linkedAt: "2026-10-01T10:00:00.000Z", unlinkedAt: "2026-10-05T10:00:00.000Z", unlinkedBy: "child", ...over,
+  });
+
+  it("describes who ended the link", () => {
+    expect(describePastParent(past())).toBe("Linked 01 Oct 2026, ended 05 Oct 2026 (you left)");
+    expect(describePastParent(past({ unlinkedBy: "parent" }))).toBe("Linked 01 Oct 2026, ended 05 Oct 2026 (Alpha Agency removed you)");
+    expect(describePastParent(past({ linkedAt: null }))).toBe("Ended 05 Oct 2026 (you left)");
+  });
+
+  it("the card has content with a current parent or a history, and not otherwise", () => {
+    expect(hasParentLinkContent({ parent: { name: "P" }, pastParents: [] })).toBe(true);
+    expect(hasParentLinkContent({ parent: null, pastParents: [past()] })).toBe(true);
+    expect(hasParentLinkContent({ parent: null, pastParents: [] })).toBe(false);
+    expect(hasParentLinkContent(undefined)).toBe(false);
+  });
+
+  it("the data is requested for every org admin (history shows with no current parent) and nobody else", () => {
+    expect(showParentLinkCard(user("admin"), { hasParent: false })).toBe(true);
+    expect(showParentLinkCard(user("manager"), { hasParent: true })).toBe(false);
+    expect(showParentLinkCard(user("admin"), null)).toBe(false);
+  });
+
+  it("fetchParentLink defaults pastParents to an empty list for an older API", async () => {
+    stubFetch(200, { data: { parent: null, sessions: [] } });
+    expect((await fetchParentLink()).pastParents).toEqual([]);
+    stubFetch(200, { data: { parent: null, sessions: [], pastParents: [past()] } });
+    expect((await fetchParentLink()).pastParents).toEqual([past()]);
   });
 });
