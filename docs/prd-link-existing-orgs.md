@@ -1,6 +1,6 @@
 # PRD: Linking an existing organization to a parent (re-linking, adopting)
 
-Status: DRAFT, waiting for owner sign-off. No code is written.
+Status: APPROVED by the owner (2026-10-24): reuse the invitation (L1-L7); show past parents on the client's "Linked to" card (built in the same change); no cooling-off period. Next step: implementation.
 Evidence base: read-only scan of `main` (b54b8971). Items marked **Unverified** were not read.
 
 ## 1. Problem
@@ -144,8 +144,7 @@ No schema change. No migration. `client_invitations.accepted_org_id` already sto
   the invitee is an unwanted email, the same as any invitation today.
 - If the invited admin is the owner of several organizations: v1 supports one org per user
   (`users.organizationId`); **Unverified** whether multi-org membership exists. If it does, ask which one.
-- Open question for the owner: should a client be able to see who its past parents were (a list on the
-  "Linked to" card, from `parent_audit_events`)? Proposed yes, as a later small task.
-- Open question: should a former parent see "previously linked" on its Clients page when it invites the
-  same email again? Proposed no (not needed, and it would reveal state).
-- Open question: a cooling-off period after leaving? Proposed none.
+- Decided by the owner (2026-10-24): the client's "Linked to" card lists its past parents (from
+  `parent_audit_events`, `linked` and `unlinked_*` rows for that child, parent organization name and dates;
+  child admin only, own organization only); a former parent gets no "previously linked" hint when it invites
+  the same email; no cooling-off period after leaving.
