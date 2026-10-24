@@ -247,4 +247,78 @@ export const clientInvitationRoutes: FastifyPluginAsync = async (fastify) => {
       }
     },
   );
+
+  // Public like accept (the global auth plugin skips it; the Bearer is verified here). Links the caller's OWN existing
+  // organization: the org id never comes from the request. Only that org's admin, with the invited email, can do it.
+  fastify.post<{ Params: { token: string } }>(
+    "/client-invitations/:token/link-existing",
+    { config: { public: true }, schema: { params: tokenParams } },
+    async (request, reply) => {
+      // Public routes skip the impersonation guard, so refuse an impersonation header here (same as account routes).
+      if (request.headers["x-impersonate-token"] !== undefined) {
+        return reply.status(403).send({
+          error: { code: "IMPERSONATION_BLOCKED", message: "Not available while viewing as another user." },
+        });
+      }
+      let userId: string;
+      try {
+        ({ userId } = await verifyBearer(request.headers.authorization));
+      } catch {
+        return reply.status(401).send({ error: { code: "UNAUTHORIZED", message: "Please sign in." } });
+      }
+      const invalid = () =>
+        reply.status(400).send({ error: { code: "INVALID_TOKEN", message: "Invitation is invalid or expired" } });
+      const invitation = await prisma.clientInvitation.findUnique({ where: { token: request.params.token } });
+      if (!invitation || invitation.status !== "pending" || invitation.expiresAt < new Date()) return invalid();
+
+      const account = await prisma.authAccount.findUnique({ where: { id: userId }, select: { email: true } });
+      if (!account || normalizeEmail(account.email) !== normalizeEmail(invitation.email)) {
+        return reply
+          .status(403)
+          .send({ error: { code: "EMAIL_MISMATCH", message: "This invitation was sent to a different email." } });
+      }
+      const member = await prisma.user.findUnique({ where: { id: userId }, select: { organizationId: true, role: true } });
+      if (!member) {
+        return reply
+          .status(409)
+          .send({ error: { code: "NO_WORKSPACE", message: "This account has no workspace yet. Accept the invitation normally." } });
+      }
+      if (member.role !== "admin") {
+        return reply
+          .status(403)
+          .send({ error: { code: "NOT_ADMIN", message: "Only your workspace admin can link this workspace." } });
+      }
+      const parentUnavailable = () =>
+        reply.status(409).send({
+          error: { code: "PARENT_UNAVAILABLE", message: "The inviting company can no longer accept client accounts." },
+        });
+      if (!(await canBeParent(prisma, invitation.parentOrganizationId))) return parentUnavailable();
+
+      try {
+        await prisma.$transaction(async (tx) => {
+          await linkChild(tx, invitation.parentOrganizationId, member.organizationId, userId, {
+            via: "invitation_existing_org",
+          });
+          // Single use: compare-and-set, so two concurrent confirms (or an expiry) leave exactly one winner.
+          const claimed = await tx.clientInvitation.updateMany({
+            where: { id: invitation.id, status: "pending", expiresAt: { gt: new Date() } },
+            data: { status: "accepted", acceptedOrgId: member.organizationId },
+          });
+          if (claimed.count !== 1) throw new InvitationGone();
+        });
+        return reply.send({ data: { organizationId: member.organizationId } });
+      } catch (err) {
+        if (err instanceof InvitationGone) return invalid();
+        if (err instanceof ParentLinkError) {
+          if (err.code === "CHILD_ALREADY_LINKED" || err.code === "CHILD_HAS_CHILDREN") {
+            return reply.status(409).send({
+              error: { code: "CHILD_UNAVAILABLE", message: "This workspace cannot be linked right now." },
+            });
+          }
+          return parentUnavailable();
+        }
+        throw err;
+      }
+    },
+  );
 };
