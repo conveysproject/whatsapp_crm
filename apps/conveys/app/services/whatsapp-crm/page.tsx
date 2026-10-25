@@ -5,9 +5,9 @@ import { ConveysHeader } from "@/components/conveys-header";
 import { ConveysFooter } from "@/components/conveys-footer";
 
 export const metadata: Metadata = {
-  title: "WhatsApp CRM Software for Businesses | Conveys",
+  title: "WhatsApp CRM Software | Shared Inbox, Broadcasts & Chatbots",
   description:
-    "WhatsApp CRM platform for businesses — inbox, contacts, campaigns, chatbots, and analytics. Built on the Meta Cloud API. Free trial available.",
+    "WhatsApp CRM software with a shared team inbox, contact management, broadcast campaigns, chatbot flows and analytics. Built on the official WhatsApp Business API. Free trial.",
   alternates: { canonical: "https://conveys.in/services/whatsapp-crm" },
   openGraph: { url: "https://conveys.in/services/whatsapp-crm", locale: "en_US" },
 };
@@ -116,6 +116,10 @@ const PROCESS = [
 
 const FAQ = [
   {
+    q: "What is a WhatsApp CRM?",
+    a: "A WhatsApp CRM is software built on the official WhatsApp Business API that gives your whole team a shared inbox, contact records with conversation history, broadcast campaigns, chatbot flows and analytics — so you manage customers on WhatsApp without handling chats one by one on a phone.",
+  },
+  {
     q: "How do I get started with the WhatsApp Business API?",
     a: "We handle the entire setup process — Meta Business Manager verification, WhatsApp Business Account creation, phone number registration, and webhook configuration. Most businesses are live within 2–3 weeks. You don't need a technical team on your side.",
   },
@@ -135,6 +139,15 @@ const FAQ = [
     q: "How many messages can I send per day?",
     a: "WhatsApp uses a phone number tier system. New numbers start at 250 conversations/day and can scale to 1,000 → 10,000 → 100,000/day based on message volume and quality ratings. We help you scale quickly by maintaining a high message quality score.",
   },
+] as const;
+
+const RELATED = [
+  { href: "/blog/whatsapp-crm-for-small-business", label: "WhatsApp CRM for small business: complete guide" },
+  { href: "/blog/whatsapp-chatbot-development-guide", label: "WhatsApp chatbot development guide" },
+  { href: "/blog/whatsapp-marketing-vs-email-marketing-india", label: "WhatsApp vs email marketing" },
+  { href: "/blog/whatsapp-business-api-india-guide", label: "WhatsApp Business API guide" },
+  { href: "/services/whatsapp-business-api", label: "WhatsApp Business API setup service" },
+  { href: "/services/whatsapp-marketing-automation", label: "WhatsApp marketing automation" },
 ] as const;
 
 const jsonLd = {
@@ -185,7 +198,7 @@ export default function WhatsAppCRMPage(): JSX.Element {
               All Services
             </Link>
             <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
-              Turn WhatsApp Into Your Best Sales Channel
+              WhatsApp CRM Software: Turn WhatsApp Into Your Best Sales Channel
             </h1>
             <p className="mt-5 text-lg leading-relaxed text-emerald-100">
               Automate conversations, broadcast personalised campaigns, and manage your entire customer pipeline on the platform your customers already use every day — WhatsApp.
@@ -332,6 +345,22 @@ export default function WhatsAppCRMPage(): JSX.Element {
                 AI Solutions →
               </Link>
             </div>
+          </div>
+        </section>
+
+        {/* ── Related guides ── */}
+        <section className="bg-white py-16">
+          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+            <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">Guides on WhatsApp CRM</h2>
+            <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+              {RELATED.map((r) => (
+                <li key={r.href}>
+                  <Link href={r.href} className="block rounded-xl border border-slate-200 p-4 text-sm font-semibold text-emerald-700 transition hover:border-emerald-300 hover:bg-emerald-50">
+                    {r.label} →
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 

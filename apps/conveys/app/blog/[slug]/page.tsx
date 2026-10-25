@@ -189,6 +189,17 @@ export default async function BlogPostPage(
           </div>
         </section>
 
+        {/* WhatsApp internal links */}
+        {post.slug.includes("whatsapp") && (
+          <aside className="mt-12 rounded-xl border border-emerald-200 bg-emerald-50 p-6">
+            <p className="font-bold text-slate-900">Looking for WhatsApp CRM software?</p>
+            <p className="mt-2 text-sm text-slate-600">
+              See our <Link href="/services/whatsapp-crm" className="font-semibold text-emerald-700 hover:underline">WhatsApp CRM software</Link> — shared inbox, broadcasts and chatbot flows on the official API — or read more in{" "}
+              <Link href="/blog/whatsapp-crm-for-small-business" className="font-semibold text-emerald-700 hover:underline">our WhatsApp CRM guide</Link>.
+            </p>
+          </aside>
+        )}
+
         {/* Back link */}
         <div className="mt-12 border-t border-slate-100 pt-8">
           <Link href="/blog" className="font-semibold text-indigo-600 hover:text-indigo-700">

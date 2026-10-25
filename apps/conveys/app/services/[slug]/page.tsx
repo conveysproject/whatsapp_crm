@@ -33,7 +33,7 @@ export async function generateMetadata(
   if (!service) return {};
   const url = `https://conveys.in/services/${slug}`;
   return {
-    title: `${service.title} Services | Conveys`,
+    title: `${service.title} Services`,
     description: `${service.title} services — expert team, fixed pricing, and proven delivery. Get a free quote today.`,
     alternates: { canonical: url },
     robots: { index: true, follow: true },

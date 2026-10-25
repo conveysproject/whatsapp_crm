@@ -5,7 +5,7 @@ import { ConveysHeader } from "@/components/conveys-header";
 import { ConveysFooter } from "@/components/conveys-footer";
 
 export const metadata: Metadata = {
-  title: "Mobile App Development Company | iOS & Android | Conveys",
+  title: "Mobile App Development Company | iOS & Android",
   description:
     "iOS and Android mobile app development for businesses — React Native, Expo, and native Swift/Kotlin. App Store submission included. Fixed pricing.",
   alternates: { canonical: "https://conveys.in/services/mobile-app-development" },

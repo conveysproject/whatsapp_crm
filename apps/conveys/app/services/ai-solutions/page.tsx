@@ -5,7 +5,7 @@ import { ConveysHeader } from "@/components/conveys-header";
 import { ConveysFooter } from "@/components/conveys-footer";
 
 export const metadata: Metadata = {
-  title: "AI Solutions for Business | Chatbots & Automation | Conveys",
+  title: "AI Solutions for Business | Chatbots & Automation",
   description:
     "Practical AI solutions for businesses worldwide — AI chatbots, automated workflows, document processing, and smart analytics. Fixed pricing. Free consultation.",
   alternates: { canonical: "https://conveys.in/services/ai-solutions" },

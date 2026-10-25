@@ -24,7 +24,7 @@ export interface BlogPost {
 export const BLOG_POSTS: BlogPost[] = [
   {
     slug: "whatsapp-business-api-india-guide",
-    title: "WhatsApp Business API: Complete Guide for Indian Businesses (2025)",
+    title: "WhatsApp Business API: Complete Guide for Indian Businesses (2026)",
     description:
       "Everything businesses need to know about WhatsApp Business API — how it works, cost, approval process, and how it differs from the WhatsApp Business App.",
     publishedAt: "2026-05-10",
@@ -444,7 +444,7 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: "whatsapp-crm-for-small-business",
-    title: "WhatsApp CRM for Small Business: Complete Guide (2025)",
+    title: "WhatsApp CRM for Small Business: Complete Guide (2026)",
     description:
       "How WhatsApp CRM software works, what features matter, and how small businesses use it to automate conversations, run campaigns, and manage their customer pipeline.",
     publishedAt: "2026-06-09",

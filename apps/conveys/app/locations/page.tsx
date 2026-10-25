@@ -6,7 +6,7 @@ import { ConveysFooter } from "@/components/conveys-footer"
 import { LOCATIONS } from "@/lib/locations-data"
 
 export const metadata: Metadata = {
-  title: "IT Services & Web Development by Location | Conveys",
+  title: "IT Services & Web Development by Location",
   description:
     "Conveys delivers web development, mobile apps, cloud infrastructure, and WhatsApp solutions to businesses in London, Sydney, Toronto, Dubai, Singapore, New York, and more.",
   alternates: { canonical: "https://conveys.in/locations" },
