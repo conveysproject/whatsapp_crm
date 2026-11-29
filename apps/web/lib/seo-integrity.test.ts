@@ -22,6 +22,14 @@ describe("WBMSG Search Console SEO integrity", () => {
       expect(new Set(artSlugs).size).toBe(artSlugs.length);
 
       for (const art of cat.articles) {
+        for (const sec of art.sections) {
+          if (sec.image) {
+            expect(
+              existsSync(join(WEB_ROOT, "public", sec.image.src.replace(/^\//, ""))),
+              `missing docs screenshot: ${sec.image.src}`,
+            ).toBe(true);
+          }
+        }
         const text = [
           art.title,
           art.description,
@@ -40,6 +48,13 @@ describe("WBMSG Search Console SEO integrity", () => {
         ).toBeGreaterThanOrEqual(120);
       }
     }
+
+    const embeddedImages = new Set(
+      registry.flatMap((c) =>
+        c.articles.flatMap((a) => a.sections.map((s) => s.image?.src).filter(Boolean)),
+      ),
+    );
+    expect(embeddedImages.size).toBeGreaterThanOrEqual(23);
   });
 
   it("ensures landing page links cleanly to docs and contains zero '#' placeholder links", () => {

@@ -50,6 +50,13 @@ export const automation: DocCategory = {
         "Configure business hours, out-of-office replies, welcome messages, and delayed responses.",
       sections: [
         {
+          image: {
+            src: "/docs/screenshots/automation/basic-automation.png",
+            alt: "WBMSG basic automation settings",
+            caption: "Basic Automation — toggle Out-of-Office, Welcome Messages, and Delayed Replies",
+          },
+        },
+        {
           heading: "Where to Find It",
           paragraphs: ["Go to Flows > Basic Automation."],
         },
@@ -177,6 +184,13 @@ export const automation: DocCategory = {
       description:
         "Use AI to detect what a contact is asking and automatically trigger the right automation.",
       sections: [
+        {
+          image: {
+            src: "/docs/screenshots/automation/ai-intent.png",
+            alt: "WBMSG AI Intent Matching configuration",
+            caption: "AI Intent Matching — map natural-language customer questions to your flows",
+          },
+        },
         {
           heading: "How It Works",
           paragraphs: [

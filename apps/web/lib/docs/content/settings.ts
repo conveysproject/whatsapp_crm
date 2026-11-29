@@ -14,6 +14,13 @@ export const settings: DocCategory = {
       description: "Invite team members, manage roles, and organize agents into teams.",
       sections: [
         {
+          image: {
+            src: "/docs/screenshots/settings/members.png",
+            alt: "Team members and invite management",
+            caption: "Settings > Members — view team roles, assignments, and invite new agents",
+          },
+        },
+        {
           paragraphs: [
             "Go to Settings > Members to manage everyone in your workspace.",
             "The member list shows each agent's Name, Phone, Email, Role, Team, Joined date, and Last Sign-in.",
@@ -64,6 +71,13 @@ export const settings: DocCategory = {
       description: "View and edit what each role can access and do in WBMSG.",
       sections: [
         {
+          image: {
+            src: "/docs/screenshots/settings/roles.png",
+            alt: "Role-based access permissions checklist",
+            caption: "Settings > Roles — customize granular permissions per workspace role",
+          },
+        },
+        {
           paragraphs: [
             "Go to Settings > Roles to manage role-based access control.",
             "The default roles are: Super Admin, Admin, Manager, Agent, and Viewer.",
@@ -92,6 +106,13 @@ export const settings: DocCategory = {
       slug: "whatsapp-account",
       description: "View your connected WhatsApp Business Account and manage the connection.",
       sections: [
+        {
+          image: {
+            src: "/docs/screenshots/settings/whatsapp-account.png",
+            alt: "Connected WhatsApp Business Account status",
+            caption: "Settings > WhatsApp Account — inspect number status, quality rating, and sync",
+          },
+        },
         {
           paragraphs: [
             "Go to Settings > WhatsApp Account to see your connected WABA information.",
@@ -154,6 +175,13 @@ export const settings: DocCategory = {
       description: "Create and manage Contact Labels and Inbox Labels.",
       sections: [
         {
+          image: {
+            src: "/docs/screenshots/settings/labels.png",
+            alt: "Contact labels and inbox labels settings",
+            caption: "Settings > Labels — organize contacts and live inbox queues with color-coded tags",
+          },
+        },
+        {
           paragraphs: [
             "WBMSG has two separate label systems.",
             "Contact Labels (Settings > Labels) tag contacts for organization and filtering. The usage count for each label is shown.",
@@ -176,6 +204,13 @@ export const settings: DocCategory = {
       slug: "canned-responses-settings",
       description: "Create shortcut responses your team can insert with a single keystroke.",
       sections: [
+        {
+          image: {
+            src: "/docs/screenshots/settings/canned-responses.png",
+            alt: "Canned responses shortcut library",
+            caption: "Settings > Canned Responses — manage slash reply shortcuts and media attachments",
+          },
+        },
         {
           paragraphs: [
             "Go to Settings > Canned Responses to manage your saved reply shortcuts.",
@@ -308,6 +343,13 @@ export const settings: DocCategory = {
       description: "View your current plan, usage, invoices, and manage your subscription.",
       sections: [
         {
+          image: {
+            src: "/docs/screenshots/settings/billing.png",
+            alt: "Workspace billing usage and invoices",
+            caption: "Settings > Billing — track monthly usage bands, invoices, and payment currency",
+          },
+        },
+        {
           paragraphs: [
             "Go to Settings > Billing to manage your subscription.",
             "The page shows your current plan tier and usage metrics with progress bars for each limit — Contacts, Campaigns, and others.",
@@ -362,6 +404,13 @@ export const settings: DocCategory = {
       slug: "ai-settings",
       description: "Configure the AI chatbot's behavior, personality, and context window.",
       sections: [
+        {
+          image: {
+            src: "/docs/screenshots/settings/ai.png",
+            alt: "Workspace AI assistant prompt and temperature settings",
+            caption: "Settings > AI — configure your System Prompt, Temperature, and bot toggle",
+          },
+        },
         {
           paragraphs: [
             "Go to Settings > AI to configure the AI assistant.",

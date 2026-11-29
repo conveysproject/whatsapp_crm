@@ -1,10 +1,11 @@
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { JSX } from "react";
 import type { Metadata } from "next";
 import { registry } from "../../../../../lib/docs/registry";
 import { articleSchema, breadcrumbSchema, howToSchema } from "../../../../../lib/docs/structured-data";
+import { DocsImageLightbox } from "@/components/docs/DocsImageLightbox";
+import type { DocArticle } from "../../../../../lib/docs/types";
 
 const BASE = "https://wbmsg.com";
 
@@ -12,9 +13,36 @@ interface Props {
   params: Promise<{ category: string; slug: string }>;
 }
 
+function slugifyHeading(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function estimateReadMins(art: DocArticle): number {
+  const words = [
+    art.title,
+    art.description,
+    ...art.sections.flatMap((s) => [
+      s.heading ?? "",
+      ...(s.paragraphs ?? []),
+      ...(s.steps ?? []),
+      s.tip ?? "",
+      s.warning ?? "",
+      s.note ?? "",
+    ]),
+  ]
+    .join(" ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+  return Math.max(1, Math.round(words / 180));
+}
+
 export async function generateStaticParams(): Promise<{ category: string; slug: string }[]> {
   return registry.flatMap((cat) =>
-    cat.articles.map((art) => ({ category: cat.slug, slug: art.slug }))
+    cat.articles.map((art) => ({ category: cat.slug, slug: art.slug })),
   );
 }
 
@@ -59,10 +87,22 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
     howToSchema(art),
   ].filter(Boolean);
 
+  const readMins = estimateReadMins(art);
+  const tocItems = art.sections
+    .filter((s): s is typeof s & { heading: string } => Boolean(s.heading))
+    .map((s) => ({
+      heading: s.heading,
+      id: slugifyHeading(s.heading),
+    }));
+
   return (
     <article className="dap">
       {schemas.map((s, i) => (
-        <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(s) }} />
+        <script
+          key={i}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(s) }}
+        />
       ))}
       <style>{`
         .dap-bc { display: flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--t3); margin-bottom: 1.5rem; flex-wrap: wrap; }
@@ -70,20 +110,51 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
         .dap-bc a:hover { color: var(--g7); }
         .dap-bc-sep { color: var(--bd); }
 
-        .dap-header { margin-bottom: 2.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--bd); }
+        .dap-header { margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--bd); }
+        .dap-meta-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .75rem; }
         .dap-cat-badge {
           display: inline-flex; align-items: center; gap: 5px;
           font-size: .72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px;
-          margin-bottom: .75rem;
+          text-decoration: none;
         }
-        .dap-h1 { font-size: 1.9rem; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; color: var(--t1); margin-bottom: .6rem; }
-        .dap-desc { font-size: .95rem; color: var(--t3); line-height: 1.65; }
+        .dap-read-time {
+          font-size: .72rem; font-weight: 600; color: var(--t3);
+          background: var(--g50); border: 1px solid var(--bd);
+          border-radius: 999px; padding: 3px 10px;
+        }
+        .dap-h1 { font-size: 1.95rem; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; color: var(--t1); margin-bottom: .6rem; }
+        .dap-desc { font-size: .96rem; color: var(--t3); line-height: 1.65; max-width: 720px; }
 
-        .dap-body { max-width: 720px; }
+        .dap-layout { display: grid; grid-template-columns: minmax(0, 720px); gap: 2.5rem; align-items: start; }
+        .dap-body { min-width: 0; }
+
+        .dap-toc {
+          display: none; position: sticky; top: 88px;
+          padding-left: 1.25rem; border-left: 1px solid var(--bd);
+        }
+        .dap-toc-label {
+          font-size: .68rem; font-weight: 700; text-transform: uppercase;
+          letter-spacing: .07em; color: var(--t3); margin-bottom: .65rem;
+        }
+        .dap-toc-list { list-style: none; display: flex; flex-direction: column; gap: .45rem; }
+        .dap-toc-link {
+          display: block; font-size: .79rem; color: var(--t3); text-decoration: none;
+          line-height: 1.4; transition: color .14s;
+        }
+        .dap-toc-link:hover { color: var(--g7); }
+
+        @media (min-width: 1120px) {
+          .dap-layout-with-toc { grid-template-columns: minmax(0, 720px) 200px; }
+          .dap-toc { display: block; }
+        }
 
         .dap-section { margin-bottom: 2.25rem; }
-        .dap-section-h { font-size: 1.15rem; font-weight: 700; color: var(--t1); margin-bottom: .9rem; padding-bottom: .5rem; border-bottom: 1px solid var(--bd); }
-        .dap-p { font-size: .9rem; color: var(--t2); line-height: 1.75; margin-bottom: .75rem; }
+        .dap-section-h {
+          font-size: 1.18rem; font-weight: 700; color: var(--t1);
+          margin-bottom: .9rem; padding-bottom: .5rem; border-bottom: 1px solid var(--bd);
+          scroll-margin-top: 84px;
+        }
+        .dap-p { font-size: .92rem; color: var(--t2); line-height: 1.75; margin-bottom: .75rem; }
         .dap-p:last-child { margin-bottom: 0; }
 
         .dap-steps { counter-reset: step; list-style: none; display: flex; flex-direction: column; gap: .75rem; margin-top: .5rem; }
@@ -99,7 +170,7 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
           display: flex; align-items: center; justify-content: center;
         }
         .dap-step-num::before { content: counter(step); }
-        .dap-step-text { font-size: .875rem; color: var(--t2); line-height: 1.6; }
+        .dap-step-text { font-size: .88rem; color: var(--t2); line-height: 1.6; }
 
         .dap-tip {
           display: flex; gap: 10px; padding: .9rem 1rem;
@@ -107,7 +178,7 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
           border-radius: 9px; margin-top: .75rem;
         }
         .dap-tip-ic { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
-        .dap-tip-text { font-size: .84rem; color: #065F46; line-height: 1.6; }
+        .dap-tip-text { font-size: .85rem; color: #065F46; line-height: 1.6; }
 
         .dap-warning {
           display: flex; gap: 10px; padding: .9rem 1rem;
@@ -115,7 +186,7 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
           border-radius: 9px; margin-top: .75rem;
         }
         .dap-warning-ic { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
-        .dap-warning-text { font-size: .84rem; color: #92400E; line-height: 1.6; }
+        .dap-warning-text { font-size: .85rem; color: #92400E; line-height: 1.6; }
 
         .dap-note {
           display: flex; gap: 10px; padding: .9rem 1rem;
@@ -123,9 +194,9 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
           border-radius: 9px; margin-top: .75rem;
         }
         .dap-note-ic { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
-        .dap-note-text { font-size: .84rem; color: #1E40AF; line-height: 1.6; }
+        .dap-note-text { font-size: .85rem; color: #1E40AF; line-height: 1.6; }
 
-        .dap-img-wrap { margin-top: 1.25rem; border-radius: 10px; overflow: hidden; border: 1px solid var(--bd); box-shadow: 0 2px 12px rgba(0,20,10,.06); }
+        .dap-img-wrap { margin-top: 1rem; border-radius: 10px; overflow: hidden; border: 1px solid var(--bd); box-shadow: 0 2px 12px rgba(0,20,10,.06); }
         .dap-img-wrap img { width: 100%; height: auto; display: block; }
         .dap-img-caption { font-size: .76rem; color: var(--t3); text-align: center; padding: .5rem .75rem; background: var(--g50); border-top: 1px solid var(--bd); }
 
@@ -140,7 +211,7 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
         }
         .dap-nav-link:hover { border-color: var(--g200); box-shadow: 0 2px 12px rgba(0,20,10,.07); }
         .dap-nav-dir { font-size: .72rem; font-weight: 600; color: var(--t3); }
-        .dap-nav-title { font-size: .85rem; font-weight: 600; color: var(--t1); }
+        .dap-nav-title { font-size: .86rem; font-weight: 700; color: var(--t1); }
         .dap-nav-right { text-align: right; }
         .dap-nav-spacer { flex: 1; }
 
@@ -156,6 +227,23 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
           text-decoration: none; transition: border-color .15s, color .15s;
         }
         .dap-related-link:hover { border-color: var(--g200); color: var(--g7); }
+
+        .dap-cta {
+          margin-top: 1.5rem; padding: 1.25rem 1.4rem; border-radius: 11px;
+          background: var(--g9); color: #fff;
+          display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;
+        }
+        .dap-cta-t { font-size: .92rem; font-weight: 700; color: #fff; }
+        .dap-cta-s { font-size: .79rem; color: rgba(255,255,255,.74); margin-top: 2px; }
+        .dap-cta-acts { display: flex; gap: .6rem; flex-wrap: wrap; }
+        .dap-cta-btn {
+          padding: 8px 14px; border-radius: 8px; background: var(--g);
+          color: #fff; font-size: .8rem; font-weight: 700; text-decoration: none;
+        }
+        .dap-cta-link {
+          padding: 8px 13px; border-radius: 8px; border: 1px solid rgba(255,255,255,.22);
+          color: #fff; font-size: .8rem; font-weight: 600; text-decoration: none;
+        }
       `}</style>
 
       {/* Breadcrumb */}
@@ -169,114 +257,147 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
 
       {/* Article header */}
       <div className="dap-header">
-        <div
-          className="dap-cat-badge"
-          style={{ background: cat.bgHex, color: cat.colorHex }}
-        >
-          {cat.icon} {cat.title}
+        <div className="dap-meta-row">
+          <Link
+            href={`/docs/${cat.slug}`}
+            className="dap-cat-badge"
+            style={{ background: cat.bgHex, color: cat.colorHex }}
+          >
+            {cat.icon} {cat.title}
+          </Link>
+          <span className="dap-read-time">~{readMins} min read</span>
         </div>
         <h1 className="dap-h1">{art.title}</h1>
         <p className="dap-desc">{art.description}</p>
       </div>
 
-      {/* Article body */}
-      <div className="dap-body">
-        {art.sections.map((sec, i) => (
-          <div key={i} className="dap-section">
-            {sec.heading && <h2 className="dap-section-h">{sec.heading}</h2>}
+      {/* Article body + sticky right TOC */}
+      <div className={`dap-layout ${tocItems.length >= 2 ? "dap-layout-with-toc" : ""}`}>
+        <div className="dap-body">
+          {art.sections.map((sec, i) => (
+            <div key={i} className="dap-section">
+              {sec.heading && (
+                <h2 id={slugifyHeading(sec.heading)} className="dap-section-h">
+                  {sec.heading}
+                </h2>
+              )}
 
-            {sec.paragraphs?.map((p, j) => (
-              <p key={j} className="dap-p">{p}</p>
-            ))}
+              {sec.paragraphs?.map((p, j) => (
+                <p key={j} className="dap-p">
+                  {p}
+                </p>
+              ))}
 
-            {sec.steps && sec.steps.length > 0 && (
-              <ol className="dap-steps">
-                {sec.steps.map((step, j) => (
-                  <li key={j} className="dap-step">
-                    <div className="dap-step-num" />
-                    <span className="dap-step-text">{step}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
+              {sec.steps && sec.steps.length > 0 && (
+                <ol className="dap-steps">
+                  {sec.steps.map((step, j) => (
+                    <li key={j} className="dap-step">
+                      <div className="dap-step-num" />
+                      <span className="dap-step-text">{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
 
-            {sec.image && (
-              <div className="dap-img-wrap">
-                <Image
+              {sec.image && (
+                <DocsImageLightbox
                   src={sec.image.src}
                   alt={sec.image.alt}
-                  width={1440}
-                  height={900}
-                  style={{ width: "100%", height: "auto" }}
-                  unoptimized
+                  caption={sec.image.caption}
                 />
-                {sec.image.caption && (
-                  <div className="dap-img-caption">{sec.image.caption}</div>
-                )}
-              </div>
-            )}
+              )}
 
-            {sec.tip && (
-              <div className="dap-tip">
-                <span className="dap-tip-ic">💡</span>
-                <span className="dap-tip-text">{sec.tip}</span>
-              </div>
-            )}
+              {sec.tip && (
+                <div className="dap-tip">
+                  <span className="dap-tip-ic">💡</span>
+                  <span className="dap-tip-text">{sec.tip}</span>
+                </div>
+              )}
 
-            {sec.warning && (
-              <div className="dap-warning">
-                <span className="dap-warning-ic">⚠️</span>
-                <span className="dap-warning-text">{sec.warning}</span>
-              </div>
-            )}
+              {sec.warning && (
+                <div className="dap-warning">
+                  <span className="dap-warning-ic">⚠️</span>
+                  <span className="dap-warning-text">{sec.warning}</span>
+                </div>
+              )}
 
-            {sec.note && (
-              <div className="dap-note">
-                <span className="dap-note-ic">ℹ️</span>
-                <span className="dap-note-text">{sec.note}</span>
-              </div>
+              {sec.note && (
+                <div className="dap-note">
+                  <span className="dap-note-ic">ℹ️</span>
+                  <span className="dap-note-text">{sec.note}</span>
+                </div>
+              )}
+            </div>
+          ))}
+
+          {/* Prev / Next navigation */}
+          <div className="dap-nav">
+            {prev ? (
+              <Link href={`/docs/${cat.slug}/${prev.slug}`} className="dap-nav-link">
+                <span className="dap-nav-dir">← Previous</span>
+                <span className="dap-nav-title">{prev.title}</span>
+              </Link>
+            ) : (
+              <div className="dap-nav-spacer" />
+            )}
+            {next ? (
+              <Link href={`/docs/${cat.slug}/${next.slug}`} className="dap-nav-link dap-nav-right">
+                <span className="dap-nav-dir">Next →</span>
+                <span className="dap-nav-title">{next.title}</span>
+              </Link>
+            ) : (
+              <div className="dap-nav-spacer" />
             )}
           </div>
-        ))}
 
-        {/* Prev / Next navigation */}
-        <div className="dap-nav">
-          {prev ? (
-            <Link href={`/docs/${cat.slug}/${prev.slug}`} className="dap-nav-link">
-              <span className="dap-nav-dir">← Previous</span>
-              <span className="dap-nav-title">{prev.title}</span>
-            </Link>
-          ) : (
-            <div className="dap-nav-spacer" />
+          {/* Related guides in same category */}
+          {cat.articles.length > 1 && (
+            <section className="dap-related" aria-label={`More in ${cat.title}`}>
+              <h2 className="dap-related-h">More Guides in {cat.title}</h2>
+              <div className="dap-related-grid">
+                {cat.articles
+                  .filter((sibling) => sibling.slug !== art.slug)
+                  .map((sibling) => (
+                    <Link
+                      key={sibling.slug}
+                      href={`/docs/${cat.slug}/${sibling.slug}`}
+                      className="dap-related-link"
+                    >
+                      {sibling.title} →
+                    </Link>
+                  ))}
+              </div>
+            </section>
           )}
-          {next ? (
-            <Link href={`/docs/${cat.slug}/${next.slug}`} className="dap-nav-link dap-nav-right">
-              <span className="dap-nav-dir">Next →</span>
-              <span className="dap-nav-title">{next.title}</span>
-            </Link>
-          ) : (
-            <div className="dap-nav-spacer" />
-          )}
+
+          {/* Support CTA */}
+          <div className="dap-cta">
+            <div>
+              <div className="dap-cta-t">Still need help with {cat.title}?</div>
+              <div className="dap-cta-s">
+                Start free with 500 monthly messages or message our team directly.
+              </div>
+            </div>
+            <div className="dap-cta-acts">
+              <Link href="/sign-up" className="dap-cta-btn">Start Free →</Link>
+              <Link href="/contact" className="dap-cta-link">Contact Support</Link>
+            </div>
+          </div>
         </div>
 
-        {/* Related guides in same category */}
-        {cat.articles.length > 1 && (
-          <section className="dap-related" aria-label={`More in ${cat.title}`}>
-            <h2 className="dap-related-h">More Guides in {cat.title}</h2>
-            <div className="dap-related-grid">
-              {cat.articles
-                .filter((sibling) => sibling.slug !== art.slug)
-                .map((sibling) => (
-                  <Link
-                    key={sibling.slug}
-                    href={`/docs/${cat.slug}/${sibling.slug}`}
-                    className="dap-related-link"
-                  >
-                    {sibling.title} →
-                  </Link>
-                ))}
-            </div>
-          </section>
+        {tocItems.length >= 2 && (
+          <aside className="dap-toc" aria-label="On this page">
+            <div className="dap-toc-label">On This Page</div>
+            <ul className="dap-toc-list">
+              {tocItems.map((item) => (
+                <li key={item.id}>
+                  <a href={`#${item.id}`} className="dap-toc-link">
+                    {item.heading}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </aside>
         )}
       </div>
     </article>

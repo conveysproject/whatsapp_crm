@@ -52,6 +52,13 @@ export const campaigns: DocCategory = {
       description: "Step-by-step guide to setting up and launching a campaign.",
       sections: [
         {
+          image: {
+            src: "/docs/screenshots/campaigns/create-campaign.png",
+            alt: "WBMSG new campaign builder",
+            caption: "Campaign creation — pick template or text mode, audience segment, and pacing",
+          },
+        },
+        {
           heading: "Steps",
           steps: [
             "Go to Campaigns > New Campaign.",

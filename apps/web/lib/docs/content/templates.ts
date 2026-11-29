@@ -81,6 +81,13 @@ export const templates: DocCategory = {
         "Step-by-step guide to building a WhatsApp template in WBMSG and submitting it to Meta for approval.",
       sections: [
         {
+          image: {
+            src: "/docs/screenshots/templates/create-template.png",
+            alt: "WBMSG message template builder",
+            caption: "Template builder — configure headers, body variables, buttons, and submit to Meta",
+          },
+        },
+        {
           heading: "Steps to Create a Template",
           steps: [
             "Go to Templates in the left sidebar.",
