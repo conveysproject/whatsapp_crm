@@ -1,14 +1,11 @@
 import type { JSX } from "react";
-import { DM_Sans, Bricolage_Grotesque } from "next/font/google";
 import Link from "next/link";
 import { PublicNav } from "@/components/public/PublicNav";
 import { SignInForm } from "@/components/auth/SignInForm";
 import { AuthLogo } from "@/components/brand/AuthLogo";
 import { BrandedShell } from "@/components/brand/BrandedShell";
+import { bricolage, dmSans } from "@/lib/fonts";
 import type { Brand } from "@/lib/brand";
-
-const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm", weight: ["400", "500"] });
-const bricolage = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-br", weight: ["500", "600", "700", "800"] });
 
 /**
  * The sign-in screen. With the default brand it is the WBMSG page as always (public nav, "New to WBMSG?" link).

@@ -1,13 +1,10 @@
 import type { JSX } from "react";
-import { DM_Sans, Bricolage_Grotesque } from "next/font/google";
 import Link from "next/link";
 import Image from "next/image";
 import { PublicNav } from "@/components/public/PublicNav";
 import { SignUpForm } from "@/components/auth/SignUpForm";
 import { SocialSignInSection } from "@/components/auth/SocialButtons";
-
-const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm", weight: ["400", "500"] });
-const bricolage = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-br", weight: ["500", "600", "700", "800"] });
+import { bricolage, dmSans } from "@/lib/fonts";
 
 export default function SignUpPage(): JSX.Element {
   return (

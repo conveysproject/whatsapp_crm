@@ -6,9 +6,10 @@ import { clearPublicBrandCache, setPublicBrandClock } from "@/lib/public-brand";
 import BrandedSignIn, { generateMetadata as signInMeta } from "./[slug]/sign-in/[[...sign-in]]/page";
 import BrandedForgot, { generateMetadata as forgotMeta } from "./[slug]/forgot-password/page";
 
-vi.mock("next/font/google", () => ({
-  DM_Sans: () => ({ variable: "dm-var" }),
-  Bricolage_Grotesque: () => ({ variable: "br-var" }),
+vi.mock("next/font/local", () => ({
+  default: (opts: { variable?: string }) => ({
+    variable: opts?.variable === "--font-dm" ? "dm-var" : "br-var",
+  }),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => undefined }),
