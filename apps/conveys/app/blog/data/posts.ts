@@ -24,7 +24,7 @@ export interface BlogPost {
 export const BLOG_POSTS: BlogPost[] = [
   {
     slug: "whatsapp-business-api-india-guide",
-    title: "WhatsApp Business API: Complete Guide for Indian Businesses (2025)",
+    title: "WhatsApp Business API: Complete Guide for Indian Businesses (2026)",
     description:
       "Everything businesses need to know about WhatsApp Business API — how it works, cost, approval process, and how it differs from the WhatsApp Business App.",
     publishedAt: "2026-05-10",
@@ -97,7 +97,7 @@ export const BLOG_POSTS: BlogPost[] = [
 
   {
     slug: "web-development-company-india-how-to-choose",
-    title: "How to Choose a Web Development Company in India (2025 Guide)",
+    title: "How to Choose a Web Development Company in India (2026 Guide)",
     description:
       "A practical guide for businesses evaluating web development agencies — what to check, what to avoid, realistic pricing, and the right questions to ask before signing.",
     publishedAt: "2026-05-12",
@@ -125,7 +125,7 @@ export const BLOG_POSTS: BlogPost[] = [
         "No mention of TypeScript or type safety: modern JavaScript projects should use TypeScript to catch bugs before they ship",
         "No CI/CD or staging environment: agencies that deploy directly to production have no quality control",
       ]},
-      { type: "h2", text: "Realistic Web Development Pricing in India (2025)" },
+      { type: "h2", text: "Realistic Web Development Pricing in India (2026)" },
       { type: "ul", items: [
         "Freelancer (5-page brochure site, WordPress): ₹8,000–₹25,000",
         "Agency (professional marketing site, Next.js, custom design): ₹25,000–₹80,000",
@@ -293,7 +293,7 @@ export const BLOG_POSTS: BlogPost[] = [
 
   {
     slug: "saas-product-development-india-cost-timeline",
-    title: "Building a SaaS Product in India: Cost, Timeline & Tech Stack (2025)",
+    title: "Building a SaaS Product in India: Cost, Timeline & Tech Stack (2026)",
     description:
       "Everything founders and product teams need to know about building a SaaS product — realistic costs, phase-by-phase timelines, tech stack choices, and the mistakes that kill early-stage products.",
     publishedAt: "2026-05-18",
@@ -444,7 +444,7 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: "whatsapp-crm-for-small-business",
-    title: "WhatsApp CRM for Small Business: Complete Guide (2025)",
+    title: "WhatsApp CRM for Small Business: Complete Guide (2026)",
     description:
       "How WhatsApp CRM software works, what features matter, and how small businesses use it to automate conversations, run campaigns, and manage their customer pipeline.",
     publishedAt: "2026-06-09",
@@ -506,7 +506,7 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: "saas-product-development-cost-timeline",
-    title: "Building a SaaS Product: Realistic Cost, Timeline & Tech Stack (2025)",
+    title: "Building a SaaS Product: Realistic Cost, Timeline & Tech Stack (2026)",
     description:
       "Everything founders and product teams need to know about building a SaaS product — realistic costs, phase-by-phase timelines, recommended tech stack, and the mistakes that kill early-stage products.",
     publishedAt: "2026-06-09",
@@ -583,7 +583,7 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: "cross-platform-vs-native-app-development",
-    title: "Cross-Platform vs Native App Development: Which Should You Choose? (2025)",
+    title: "Cross-Platform vs Native App Development: Which Should You Choose? (2026)",
     description:
       "A practical comparison of native iOS/Android development against React Native and Flutter — performance, cost, timelines, and a decision framework for product teams and founders.",
     publishedAt: "2026-06-09",

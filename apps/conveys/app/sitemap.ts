@@ -1,6 +1,9 @@
 import type { MetadataRoute } from "next";
-import { BLOG_SLUGS } from "@/app/blog/data/posts";
-import { LOCATION_SLUGS } from "@/lib/locations-data";
+import { BLOG_POSTS } from "./blog/data/posts";
+import { LOCATION_SLUGS } from "../lib/locations-data";
+
+const SITE_LAST_UPDATED = new Date("2026-11-29");
+const LEGAL_LAST_UPDATED = new Date("2024-09-01");
 
 const SERVICE_SLUGS = [
   // Cloud Services
@@ -42,31 +45,32 @@ const SERVICE_SLUGS = [
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = "https://conveys.in";
   return [
-    { url: base, lastModified: new Date(), changeFrequency: "weekly", priority: 1 },
-    { url: `${base}/about`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.8 },
-    { url: `${base}/portfolio`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.8 },
+    { url: base, lastModified: SITE_LAST_UPDATED, changeFrequency: "weekly", priority: 1 },
+    { url: `${base}/services`, lastModified: SITE_LAST_UPDATED, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${base}/about`, lastModified: SITE_LAST_UPDATED, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${base}/portfolio`, lastModified: SITE_LAST_UPDATED, changeFrequency: "monthly", priority: 0.8 },
     ...SERVICE_SLUGS.map((slug) => ({
       url: `${base}/services/${slug}`,
-      lastModified: new Date(),
+      lastModified: SITE_LAST_UPDATED,
       changeFrequency: "monthly" as const,
       priority: 0.8,
     })),
-    { url: `${base}/blog`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.7 },
-    ...BLOG_SLUGS.map((slug) => ({
-      url: `${base}/blog/${slug}`,
-      lastModified: new Date(),
+    { url: `${base}/blog`, lastModified: SITE_LAST_UPDATED, changeFrequency: "weekly", priority: 0.7 },
+    ...BLOG_POSTS.map((post) => ({
+      url: `${base}/blog/${post.slug}`,
+      lastModified: new Date(post.publishedAt),
       changeFrequency: "monthly" as const,
       priority: 0.7,
     })),
-    { url: `${base}/locations`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.7 },
+    { url: `${base}/locations`, lastModified: SITE_LAST_UPDATED, changeFrequency: "monthly", priority: 0.7 },
     ...LOCATION_SLUGS.map((slug) => ({
       url: `${base}/locations/${slug}`,
-      lastModified: new Date(),
+      lastModified: SITE_LAST_UPDATED,
       changeFrequency: "monthly" as const,
       priority: 0.6,
     })),
-    { url: `${base}/privacy`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
-    { url: `${base}/terms`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
-    { url: `${base}/cancellation`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
+    { url: `${base}/privacy`, lastModified: LEGAL_LAST_UPDATED, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${base}/terms`, lastModified: LEGAL_LAST_UPDATED, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${base}/cancellation`, lastModified: LEGAL_LAST_UPDATED, changeFrequency: "yearly", priority: 0.3 },
   ];
 }

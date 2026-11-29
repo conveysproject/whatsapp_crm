@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
-export const alt = "Conveys Information Technology — Website Development, Mobile Apps & AI Solutions";
+export const alt = "Conveys Information Technology — Web Development, Mobile Apps, WhatsApp CRM & AI Solutions";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -10,7 +10,7 @@ export default function Image() {
     (
       <div
         style={{
-          background: "linear-gradient(135deg, #0f172a 0%, #1e3a5f 60%, #0f172a 100%)",
+          background: "linear-gradient(135deg, #081B33 0%, #0B3B78 55%, #081B33 100%)",
           width: "100%",
           height: "100%",
           display: "flex",
@@ -23,90 +23,85 @@ export default function Image() {
           overflow: "hidden",
         }}
       >
-        {/* Background glow */}
         <div
           style={{
             position: "absolute",
-            right: "60px",
-            top: "40px",
-            width: "480px",
-            height: "480px",
-            background: "radial-gradient(circle, rgba(59,130,246,0.25) 0%, transparent 70%)",
+            right: "40px",
+            top: "20px",
+            width: "520px",
+            height: "520px",
+            background: "radial-gradient(circle, rgba(14,165,233,0.28) 0%, transparent 70%)",
             borderRadius: "50%",
           }}
         />
         <div
           style={{
             position: "absolute",
-            left: "20px",
-            bottom: "-60px",
-            width: "360px",
-            height: "360px",
-            background: "radial-gradient(circle, rgba(139,92,246,0.15) 0%, transparent 70%)",
+            left: "10px",
+            bottom: "-80px",
+            width: "380px",
+            height: "380px",
+            background: "radial-gradient(circle, rgba(29,78,216,0.22) 0%, transparent 70%)",
             borderRadius: "50%",
           }}
         />
 
-        {/* Logo row */}
-        <div style={{ display: "flex", alignItems: "center", marginBottom: "36px" }}>
+        <div style={{ display: "flex", alignItems: "center", marginBottom: "34px" }}>
           <div
             style={{
-              width: "52px",
-              height: "52px",
-              background: "linear-gradient(135deg, #3b82f6, #1d4ed8)",
+              width: "54px",
+              height: "54px",
+              background: "linear-gradient(135deg, #0EA5E9, #1D4ED8)",
               borderRadius: "14px",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              marginRight: "14px",
-              boxShadow: "0 0 30px rgba(59,130,246,0.5)",
+              marginRight: "16px",
+              boxShadow: "0 0 32px rgba(14,165,233,0.45)",
             }}
           >
-            <div style={{ color: "white", fontSize: "26px", fontWeight: "800", lineHeight: 1 }}>C</div>
+            <div style={{ color: "white", fontSize: "28px", fontWeight: "800", lineHeight: 1 }}>C</div>
           </div>
-          <div style={{ color: "#94a3b8", fontSize: "18px", fontWeight: "600", letterSpacing: "0.02em" }}>
+          <div style={{ color: "#cbd5e1", fontSize: "20px", fontWeight: "700", letterSpacing: "0.02em" }}>
             Conveys Information Technology
           </div>
         </div>
 
-        {/* Headline */}
         <div
           style={{
             color: "white",
-            fontSize: "58px",
+            fontSize: "56px",
             fontWeight: "800",
             lineHeight: "1.1",
-            maxWidth: "820px",
-            marginBottom: "20px",
-            letterSpacing: "-0.02em",
+            maxWidth: "860px",
+            marginBottom: "22px",
+            letterSpacing: "-0.025em",
           }}
         >
-          We Build Digital Products That Move Businesses Forward
+          Digital Products Engineered for Business Growth
         </div>
 
-        {/* Subtitle */}
         <div
           style={{
             color: "#94a3b8",
             fontSize: "22px",
-            maxWidth: "680px",
+            maxWidth: "740px",
             marginBottom: "44px",
             lineHeight: "1.5",
           }}
         >
-          Web Development · Mobile Apps · WhatsApp CRM · AI Solutions
+          Web Engineering · Mobile Apps · WhatsApp CRM · AI Solutions
         </div>
 
-        {/* Pill badges */}
         <div style={{ display: "flex", gap: "12px" }}>
-          {["Mumbai, India", "50+ Projects", "100+ Clients"].map((label) => (
+          {["Mumbai, India", "50+ Projects", "100+ Clients", "Fixed Pricing"].map((label) => (
             <div
               key={label}
               style={{
-                background: "rgba(59,130,246,0.15)",
-                border: "1px solid rgba(59,130,246,0.3)",
-                color: "#93c5fd",
-                padding: "8px 20px",
+                background: "rgba(14,165,233,0.14)",
+                border: "1px solid rgba(56,189,248,0.35)",
+                color: "#bae6fd",
+                padding: "9px 20px",
                 borderRadius: "100px",
                 fontSize: "15px",
                 fontWeight: "600",
@@ -117,13 +112,12 @@ export default function Image() {
           ))}
         </div>
 
-        {/* Domain badge bottom right */}
         <div
           style={{
             position: "absolute",
             bottom: "48px",
             right: "80px",
-            background: "#3b82f6",
+            background: "#2563EB",
             color: "white",
             padding: "10px 28px",
             borderRadius: "100px",

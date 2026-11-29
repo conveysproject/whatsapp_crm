@@ -13,6 +13,9 @@
 
 ## Resources
 
+- [Services Directory](https://conveys.in/services): Browse all 30 engineering, cloud, WhatsApp CRM, and AI services.
+- [Portfolio](https://conveys.in/portfolio): Shipped client platforms and in-house products including MyFinWork and WBMSG.
+- [Locations](https://conveys.in/locations): Timezone-aligned delivery across India, UK, UAE, Singapore, Australia, Canada, and USA.
 - [Blog](https://conveys.in/blog): Guides, comparisons, and insights on web development, WhatsApp API, mobile apps, and AI for Indian businesses.
 - [About](https://conveys.in/about): Company background, team, and technology expertise.
 - [Full details](https://conveys.in/llms-full.txt)

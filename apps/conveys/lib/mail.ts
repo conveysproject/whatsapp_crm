@@ -1,16 +1,42 @@
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 
-// GoDaddy authenticated SMTP — works from Vercel and any external host.
-// Set SMTP_USER (info@conveys.in) and SMTP_PASS in Vercel environment variables.
-const transporter = nodemailer.createTransport({
-  host: "smtpout.secureserver.net",
-  port: 465,
-  secure: true,
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-});
+export class MailConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "MailConfigError";
+  }
+}
+
+let cachedTransporter: { key: string; client: Transporter } | null = null;
+
+/**
+ * Resolves GoDaddy authenticated SMTP credentials and lazily caches a
+ * Nodemailer transporter keyed by credentials so missing env vars fail fast
+ * without attempting a slow TLS handshake.
+ */
+function getTransporter(): { user: string; client: Transporter } {
+  const user = process.env.SMTP_USER?.trim();
+  const pass = process.env.SMTP_PASS;
+  if (!user || !pass) {
+    throw new MailConfigError(
+      "Missing SMTP credentials: set SMTP_USER and SMTP_PASS environment variables.",
+    );
+  }
+
+  const key = `${user}\0${pass}`;
+  if (!cachedTransporter || cachedTransporter.key !== key) {
+    cachedTransporter = {
+      key,
+      client: nodemailer.createTransport({
+        host: "smtpout.secureserver.net",
+        port: 465,
+        secure: true,
+        auth: { user, pass },
+      }),
+    };
+  }
+  return { user, client: cachedTransporter.client };
+}
 
 export interface MailOptions {
   to: string | string[];
@@ -20,8 +46,9 @@ export interface MailOptions {
 }
 
 export async function sendMail(options: MailOptions): Promise<void> {
-  await transporter.sendMail({
-    from: `Conveys <${process.env.SMTP_USER}>`,
+  const { user, client } = getTransporter();
+  await client.sendMail({
+    from: `Conveys <${user}>`,
     to: Array.isArray(options.to) ? options.to.join(", ") : options.to,
     subject: options.subject,
     html: options.html,

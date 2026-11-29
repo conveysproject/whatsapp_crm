@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { POST } from "./route";
 import { sendMail } from "../../../lib/mail";
 import { checkRateLimit } from "../../../lib/rate-limit";
@@ -33,6 +33,10 @@ describe("POST /api/contact", () => {
     vi.clearAllMocks();
     vi.mocked(checkRateLimit).mockReturnValue(true);
     vi.mocked(sendMail).mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("returns 200 with ok:true on a valid submission", async () => {
@@ -75,9 +79,27 @@ describe("POST /api/contact", () => {
     expect(res.status).toBe(429);
   });
 
-  it("returns 500 when sendMail throws", async () => {
-    vi.mocked(sendMail).mockRejectedValue(new Error("Resend API error"));
+  it("returns 500 and logs when sendMail throws", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(sendMail).mockRejectedValue(new Error("SMTP transport error"));
     const res = await POST(makeRequest(validBody));
     expect(res.status).toBe(500);
+    expect(errSpy).toHaveBeenCalledWith(
+      "[contact] Failed to send email:",
+      "SMTP transport error",
+    );
+  });
+
+  it("returns 503 when MailConfigError is thrown", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const cfgErr = new Error("Missing SMTP credentials");
+    cfgErr.name = "MailConfigError";
+    vi.mocked(sendMail).mockRejectedValue(cfgErr);
+    const res = await POST(makeRequest(validBody));
+    expect(res.status).toBe(503);
+    expect(errSpy).toHaveBeenCalledWith(
+      "[contact] Failed to send email:",
+      "Missing SMTP credentials",
+    );
   });
 });

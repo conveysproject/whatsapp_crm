@@ -1,15 +1,24 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
-// Mock nodemailer so the module-level transporter doesn't attempt a real SMTP connection in tests.
+const { mockSendMail, mockCreateTransport } = vi.hoisted(() => {
+  const sendMailFn = vi.fn().mockResolvedValue({ messageId: "test-id" });
+  const createTransportFn = vi.fn().mockReturnValue({ sendMail: sendMailFn });
+  return { mockSendMail: sendMailFn, mockCreateTransport: createTransportFn };
+});
+
+// Mock nodemailer so tests never attempt a real SMTP connection.
 vi.mock("nodemailer", () => ({
   default: {
-    createTransport: vi.fn().mockReturnValue({
-      sendMail: vi.fn().mockResolvedValue({ messageId: "test-id" }),
-    }),
+    createTransport: mockCreateTransport,
   },
 }));
 
-import { buildLeadNotificationEmail, buildAutoReplyEmail } from "./mail";
+import {
+  buildLeadNotificationEmail,
+  buildAutoReplyEmail,
+  MailConfigError,
+  sendMail,
+} from "./mail";
 
 const data = {
   name: "Riya Shah",
@@ -56,5 +65,48 @@ describe("buildAutoReplyEmail", () => {
     const { html } = buildAutoReplyEmail({ name: "Riya", service: "AI Solutions" });
     expect(html).toContain("info@conveys.in");
     expect(html).toContain("+91 99070 72035");
+  });
+});
+
+describe("sendMail", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.clearAllMocks();
+  });
+
+  it("fails fast with MailConfigError when SMTP credentials are missing", async () => {
+    vi.stubEnv("SMTP_USER", "");
+    vi.stubEnv("SMTP_PASS", "");
+    await expect(
+      sendMail({ to: "riya@example.com", subject: "Hi", html: "<p>Hi</p>" }),
+    ).rejects.toThrow(MailConfigError);
+    expect(mockCreateTransport).not.toHaveBeenCalled();
+    expect(mockSendMail).not.toHaveBeenCalled();
+  });
+
+  it("sends email via GoDaddy SMTP transport when credentials are present", async () => {
+    vi.stubEnv("SMTP_USER", "info@conveys.in");
+    vi.stubEnv("SMTP_PASS", "test-pass");
+    await sendMail({
+      to: ["a@example.com", "b@example.com"],
+      replyTo: "riya@example.com",
+      subject: "Subject",
+      html: "<p>Body</p>",
+    });
+    expect(mockCreateTransport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        host: "smtpout.secureserver.net",
+        port: 465,
+        secure: true,
+        auth: { user: "info@conveys.in", pass: "test-pass" },
+      }),
+    );
+    expect(mockSendMail).toHaveBeenCalledWith({
+      from: "Conveys <info@conveys.in>",
+      to: "a@example.com, b@example.com",
+      subject: "Subject",
+      html: "<p>Body</p>",
+      replyTo: "riya@example.com",
+    });
   });
 });

@@ -42,7 +42,7 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const toEmail = process.env.CONTACT_TO_EMAIL ?? "info@conveys.in";
+  const toEmail = process.env.CONTACT_TO_EMAIL?.trim() || "info@conveys.in";
 
   try {
     await Promise.all([
@@ -56,10 +56,15 @@ export async function POST(request: Request): Promise<Response> {
         ...buildAutoReplyEmail({ name, service }),
       }),
     ]);
-  } catch {
+  } catch (err) {
+    const isConfigError = err instanceof Error && err.name === "MailConfigError";
+    console.error(
+      "[contact] Failed to send email:",
+      err instanceof Error ? err.message : String(err),
+    );
     return Response.json(
       { error: "Something went wrong, please try again." },
-      { status: 500 },
+      { status: isConfigError ? 503 : 500 },
     );
   }
 

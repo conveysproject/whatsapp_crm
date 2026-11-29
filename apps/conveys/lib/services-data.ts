@@ -133,7 +133,7 @@ export const SERVICES: ServiceData[] = [
     column: "Cloud Services",
     title: "Cloud Infrastructure Setup",
     tagline: "Cloud Infrastructure Built for Indian Business Scale",
-    metaTitle: "Cloud Infrastructure Setup | AWS, GCP, Azure | Conveys",
+    metaTitle: "Cloud Infrastructure Setup | AWS, GCP, Azure",
     metaDescription: "Expert cloud infrastructure setup on AWS, GCP, and Azure. Kubernetes, load balancing, VPN, and monitoring — fixed pricing with in-house DevOps engineers.",
     overview: [
       "From day-one cloud setup to production-grade multi-region architectures — we design, provision, and manage your AWS, GCP, or Azure environment so your engineering team can ship without worrying about infrastructure.",
@@ -207,8 +207,8 @@ export const SERVICES: ServiceData[] = [
     column: "Cloud Services",
     title: "WhatsApp Business API Setup",
     tagline: "Go Live on WhatsApp Business API in Under 7 Days",
-    metaTitle: "WhatsApp Business API Setup | WABA Onboarding | Conveys",
-    metaDescription: "Full Meta WhatsApp Business API onboarding — business verification, number registration, template approvals, and webhook integration. Fixed pricing.",
+    metaTitle: "WhatsApp Business API Setup in India | Live in 7 Days",
+    metaDescription: "Official Meta WhatsApp Business API setup in India & globally — business verification, number onboarding, template approvals & webhooks at fixed pricing.",
     overview: [
       "We handle the complete Meta WABA onboarding — business verification, phone number registration, message template approvals, and webhook integration — so you can start sending transactional and marketing messages on WhatsApp immediately.",
       "Official API only. No grey-area tools, no account ban risk. Your number, your WABA account, your data.",
@@ -278,7 +278,7 @@ export const SERVICES: ServiceData[] = [
     column: "Cloud Services",
     title: "Cloud Architecture Review",
     tagline: "Spot the Gaps Before They Become Outages",
-    metaTitle: "Cloud Architecture Review & Audit | Conveys",
+    metaTitle: "Cloud Architecture Review & Audit",
     metaDescription: "Independent cloud architecture audit covering cost, security, reliability, and performance. Prioritised action plan delivered in 5 business days. Fixed fee.",
     overview: [
       "An independent audit of your cloud architecture — cost, security, reliability, and performance — with a prioritised action plan you can hand to your team or have us implement. No lock-in, no sales pitch.",
@@ -350,8 +350,8 @@ export const SERVICES: ServiceData[] = [
     column: "Cloud Services",
     title: "DevOps & CI/CD",
     tagline: "Ship Faster, Break Less — DevOps & CI/CD Done Right",
-    metaTitle: "DevOps & CI/CD Pipeline Setup | Conveys",
-    metaDescription: "CI/CD pipelines, Docker containerisation, and Kubernetes deployment for engineering teams. GitHub Actions, GitLab CI, fixed pricing, in-house DevOps engineers.",
+    metaTitle: "DevOps & CI/CD Pipeline Setup | Zero-Downtime Releases",
+    metaDescription: "Automated CI/CD pipelines, Docker & Kubernetes setup using GitHub Actions and Terraform. Cut release friction with our in-house DevOps engineers.",
     overview: [
       "We design and implement CI/CD pipelines, containerise your applications, and set up infrastructure as code so every push to production is automated, tested, and reversible.",
       "No more manual deployments, no more Friday-night hotfixes. Just a repeatable process that your whole team trusts.",
@@ -423,7 +423,7 @@ export const SERVICES: ServiceData[] = [
     column: "Cloud Services",
     title: "Database Administration",
     tagline: "Databases That Never Let You Down",
-    metaTitle: "Database Administration | PostgreSQL, MySQL | Conveys",
+    metaTitle: "Database Administration | PostgreSQL, MySQL",
     metaDescription: "Expert database administration — schema design, query optimisation, automated backups, and high availability for PostgreSQL, MySQL, and MongoDB. Fixed pricing.",
     overview: [
       "Schema design, query optimisation, automated backups, high availability, and migration support — managed by DBAs who have run databases for production systems handling millions of rows.",
@@ -471,7 +471,7 @@ export const SERVICES: ServiceData[] = [
     column: "IT Software Consultancy",
     title: "Native App Development",
     tagline: "Native iOS & Android Apps With No Compromise",
-    metaTitle: "Native iOS & Android App Development | Conveys",
+    metaTitle: "Native iOS & Android App Development",
     metaDescription: "Native iOS and Android apps built with Swift and Kotlin. Platform-native performance, full OS integration, App Store submission included. Fixed pricing.",
     overview: [
       "Swift for iOS and Kotlin for Android — we build platform-native apps that use the full device API, meet Apple and Google design guidelines, and pass store review first time.",
@@ -520,7 +520,7 @@ export const SERVICES: ServiceData[] = [
     column: "IT Software Consultancy",
     title: "Custom Software Development",
     tagline: "Software Built Around Your Business, Not the Other Way Around",
-    metaTitle: "Custom Software Development Company | Conveys",
+    metaTitle: "Custom Software Development Company",
     metaDescription: "Custom software development for businesses — web apps, portals, APIs, and internal tools. In-house team, fixed pricing, full IP ownership guaranteed.",
     overview: [
       "Off-the-shelf tools always compromise somewhere. We engineer custom web applications, enterprise dashboards, and internal tools that fit your exact workflow — with APIs that connect everything you already use.",
@@ -570,7 +570,7 @@ export const SERVICES: ServiceData[] = [
     column: "IT Software Consultancy",
     title: "Cross Platform Development",
     tagline: "One Codebase. iOS, Android, Web — All Covered.",
-    metaTitle: "Cross-Platform App Development | React Native | Conveys",
+    metaTitle: "Cross-Platform App Development | React Native",
     metaDescription: "React Native and Expo apps for iOS and Android from a single TypeScript codebase. 80% code sharing, native performance, App Store ready. Fixed pricing.",
     overview: [
       "React Native and Expo let us share up to 80% of code across iOS, Android, and web without sacrificing native performance or platform-specific UI conventions. You ship faster and maintain one codebase instead of three.",
@@ -618,7 +618,7 @@ export const SERVICES: ServiceData[] = [
     column: "IT Software Consultancy",
     title: "IoT Development",
     tagline: "Connect Your Devices to the Cloud — Reliably",
-    metaTitle: "IoT Development Services | Firmware & Cloud | Conveys",
+    metaTitle: "IoT Development Services | Firmware & Cloud",
     metaDescription: "Full-stack IoT development — embedded firmware, cloud connectivity, real-time dashboards, and device management for industrial and consumer applications.",
     overview: [
       "From embedded firmware on ESP32 microcontrollers to cloud dashboards that visualise real-time sensor data — we build the full IoT stack for industrial, agricultural, and consumer applications.",
@@ -667,7 +667,7 @@ export const SERVICES: ServiceData[] = [
     column: "IT Software Consultancy",
     title: "UI & UX Designing",
     tagline: "Design That Converts, Not Just Impresses",
-    metaTitle: "UI/UX Design Services | Figma & Prototyping | Conveys",
+    metaTitle: "UI/UX Design Services | Figma & Prototyping",
     metaDescription: "UX research, wireframing, high-fidelity Figma prototyping, and design systems for businesses. Pixel-perfect developer handoff included. Fixed pricing.",
     overview: [
       "UX research, wireframing, high-fidelity prototyping, and design systems — all in Figma. We hand off to developers with precise specs, interactive prototypes, and component libraries so what you approve is exactly what gets built.",
@@ -715,7 +715,7 @@ export const SERVICES: ServiceData[] = [
     column: "IT Software Consultancy",
     title: "Frontend Development",
     tagline: "Fast, Accessible Frontends That Users Actually Enjoy",
-    metaTitle: "Frontend Development Company | React, Next.js | Conveys",
+    metaTitle: "Frontend Development Company | React, Next.js",
     metaDescription: "Expert React and Next.js frontend development — pixel-perfect UI, fast load times, SEO optimised, and fully accessible. In-house team, fixed pricing.",
     overview: [
       "React 19, Next.js 15, TypeScript, and Tailwind CSS — we build frontends that score 95+ on Lighthouse, load in under 2 seconds on Indian 4G networks, and are accessible to every user from day one.",
@@ -764,7 +764,7 @@ export const SERVICES: ServiceData[] = [
     column: "IT Software Consultancy",
     title: "Backend Development",
     tagline: "APIs and Backends Built to Scale from Day One",
-    metaTitle: "Backend Development Services | Node.js, API | Conveys",
+    metaTitle: "Backend Development Services | Node.js, API",
     metaDescription: "Node.js and Fastify backend development — REST APIs, PostgreSQL databases, Redis caching, and BullMQ workers. TypeScript, fixed pricing, in-house team.",
     overview: [
       "Fastify REST APIs, PostgreSQL schemas, Redis caching, and BullMQ queues — we engineer the server layer that powers your product. Secure, observable, and production-ready from the first deploy.",
@@ -814,7 +814,7 @@ export const SERVICES: ServiceData[] = [
     column: "Digital & IT Solutions",
     title: "Digital Transformation",
     tagline: "Move from Legacy Systems to Modern Infrastructure — Without the Risk",
-    metaTitle: "Digital Transformation Services | Conveys",
+    metaTitle: "Digital Transformation Services",
     metaDescription: "End-to-end digital transformation — process automation, cloud migration, custom software, and change management. In-house team, fixed pricing for businesses.",
     overview: [
       "Digital transformation is not a product you buy — it is a process you manage. We assess your current workflows, identify the highest-ROI modernisation opportunities, and implement changes in phases so the business never stops running while the transformation happens.",
@@ -862,7 +862,7 @@ export const SERVICES: ServiceData[] = [
     column: "Digital & IT Solutions",
     title: "Managed IT Services",
     tagline: "Your IT Team, Fully Managed — Without the Overhead",
-    metaTitle: "Managed IT Services | 24/7 Support | Conveys",
+    metaTitle: "Managed IT Services | 24/7 Support",
     metaDescription: "Proactive managed IT services — 24/7 monitoring, helpdesk support, security patching, and IT strategy for growing businesses. Fixed monthly pricing.",
     overview: [
       "24/7 infrastructure monitoring, help desk support, patch management, backup, and security — all on a predictable monthly retainer. We act as your outsourced IT department so your team stays focused on the business.",
@@ -910,7 +910,7 @@ export const SERVICES: ServiceData[] = [
     column: "Digital & IT Solutions",
     title: "Digital Marketing Services",
     tagline: "More Leads. Less Spend. Measurable Results.",
-    metaTitle: "Digital Marketing Services | SEO & PPC | Conveys",
+    metaTitle: "Digital Marketing Services | SEO & PPC",
     metaDescription: "Full-service digital marketing — SEO, Google Ads, social media marketing, and content strategy. Data-driven campaigns with measurable ROI. Fixed pricing.",
     overview: [
       "SEO, Google Ads, Meta Ads, and content marketing — all managed by specialists who have run campaigns for SMBs across manufacturing, retail, SaaS, and services. Every result tracked and reported.",
@@ -958,7 +958,7 @@ export const SERVICES: ServiceData[] = [
     column: "Digital & IT Solutions",
     title: "WhatsApp Marketing Automation",
     tagline: "Reach Every Lead on WhatsApp — Automatically",
-    metaTitle: "WhatsApp Marketing Automation | Broadcasts | Conveys",
+    metaTitle: "WhatsApp Marketing Automation | Broadcasts",
     metaDescription: "WhatsApp broadcast campaigns, drip sequences, and automated marketing flows using the Meta Cloud API. Bulk messaging to opted-in contacts. Fixed pricing.",
     overview: [
       "Broadcast campaigns, drip sequences, and trigger-based messages delivered via the official Meta WhatsApp Business API. No grey-area tools, no account bans — just compliant, high-deliverability WhatsApp marketing that actually reaches your audience.",
@@ -1004,8 +1004,8 @@ export const SERVICES: ServiceData[] = [
     column: "Digital & IT Solutions",
     title: "CRM Integration & Setup",
     tagline: "Connect Your CRM to Every Tool Your Team Uses",
-    metaTitle: "CRM Integration Services | HubSpot, Salesforce | Conveys",
-    metaDescription: "CRM integration and setup for HubSpot, Salesforce, Zoho, and custom CRM systems. API connections, data migration, and workflow automation. Fixed pricing.",
+    metaTitle: "CRM Integration Services | HubSpot, Zoho, Salesforce & WhatsApp",
+    metaDescription: "Connect HubSpot, Zoho, Salesforce, or custom CRMs to WhatsApp, email, and payment gateways with clean data migration and fixed pricing.",
     overview: [
       "We set up, configure, and integrate CRM platforms — HubSpot, Zoho, Salesforce, or a custom-built solution — with your existing tools: WhatsApp, email, payment gateways, and internal databases.",
       "A CRM that is not integrated with your sales workflow is just an expensive contact list. We make it the single source of truth your team actually uses.",
@@ -1052,7 +1052,7 @@ export const SERVICES: ServiceData[] = [
     column: "Digital & IT Solutions",
     title: "Managed Service Provider",
     tagline: "Full-Spectrum IT Management for Growing Businesses",
-    metaTitle: "Managed Service Provider | IT Outsourcing | Conveys",
+    metaTitle: "Managed Service Provider | IT Outsourcing",
     metaDescription: "Fully managed IT services for businesses — helpdesk, infrastructure management, cloud, security, and strategic IT planning. Predictable monthly pricing.",
     overview: [
       "We act as your outsourced IT department — managing infrastructure, security, vendors, and helpdesk under a single SLA. Predictable monthly cost, no hidden fees, and a named account manager on every engagement.",
@@ -1100,8 +1100,8 @@ export const SERVICES: ServiceData[] = [
     column: "Product Development",
     title: "SaaS Product Development",
     tagline: "From Zero to SaaS — Full Product, Not Just Code",
-    metaTitle: "SaaS Product Development Company | Conveys",
-    metaDescription: "SaaS product development from MVP to production — multi-tenant architecture, Stripe billing, auth, and cloud deployment. In-house team, fixed pricing.",
+    metaTitle: "SaaS Product Development Company | Launch MVP in 8–12 Weeks",
+    metaDescription: "Full-stack SaaS product engineering — multi-tenant PostgreSQL, Stripe & Razorpay billing, auth, and cloud rollout. 100% IP ownership, fixed pricing.",
     overview: [
       "Multi-tenant architecture, subscription billing, admin dashboards, and API access — we build SaaS products end-to-end. You own the IP, we own the delivery.",
       "We have built SaaS products in fintech, HR, CRM, and e-commerce verticals. We know the patterns, the pitfalls, and the shortcuts that are worth taking.",
@@ -1150,7 +1150,7 @@ export const SERVICES: ServiceData[] = [
     column: "Product Development",
     title: "MVP Development",
     tagline: "Validate Your Idea in 8 Weeks — Not 8 Months",
-    metaTitle: "MVP Development Company | Launch Fast | Conveys",
+    metaTitle: "MVP Development Company | Launch Fast",
     metaDescription: "MVP development for startups and product teams — core features shipped in 6–10 weeks to validate your market. In-house engineers, fixed pricing.",
     overview: [
       "A focused, fixed-scope MVP that proves your core hypothesis to early users and investors. We scope ruthlessly, build the minimum that matters, and ship before the window closes.",
@@ -1200,7 +1200,7 @@ export const SERVICES: ServiceData[] = [
     column: "Product Development",
     title: "API & Integration Development",
     tagline: "Connect Every Tool in Your Stack — Without the Glue Code",
-    metaTitle: "API & Integration Development | REST, Webhooks | Conveys",
+    metaTitle: "API & Integration Development | REST, Webhooks",
     metaDescription: "Custom API development and third-party integrations — REST, GraphQL, webhooks, OAuth, and payment gateways. OpenAPI documented, TypeScript, fixed pricing.",
     overview: [
       "REST APIs, webhooks, OAuth flows, and third-party integrations built by engineers who have connected 50+ services across payments, messaging, CRM, ERP, and cloud providers.",
@@ -1249,7 +1249,7 @@ export const SERVICES: ServiceData[] = [
     column: "Product Development",
     title: "E-commerce Solutions",
     tagline: "Online Stores Built to Sell — Not Just to Look Good",
-    metaTitle: "E-Commerce Website Development | Custom Stores | Conveys",
+    metaTitle: "E-Commerce Website Development | Custom Stores",
     metaDescription: "Custom e-commerce website development with product catalogues, payment gateways, order management, and inventory systems. Next.js stack, fixed pricing.",
     overview: [
       "Custom e-commerce stores with Razorpay and Stripe payment integration, inventory management, order tracking, and an admin panel your team can run without a developer. Built for conversion, not just aesthetics.",
@@ -1298,7 +1298,7 @@ export const SERVICES: ServiceData[] = [
     column: "Product Development",
     title: "B2B Platform Design",
     tagline: "B2B Platforms That Enterprise Buyers Actually Use",
-    metaTitle: "B2B Platform Design & Development | Conveys",
+    metaTitle: "B2B Platform Design & Development",
     metaDescription: "B2B platform design and development for portals, marketplaces, and supplier management systems. Role-based access, approval workflows, fixed pricing.",
     overview: [
       "Stakeholder research, information architecture, and high-fidelity design for portals, procurement platforms, and multi-role SaaS products. We design for complex workflows, not consumer simplicity.",
@@ -1346,7 +1346,7 @@ export const SERVICES: ServiceData[] = [
     column: "Product Development",
     title: "WhatsApp Commerce Solutions",
     tagline: "Sell on WhatsApp — Where Your Customers Already Are",
-    metaTitle: "WhatsApp Commerce Solutions | Catalogues | Conveys",
+    metaTitle: "WhatsApp Commerce Solutions | Catalogues",
     metaDescription: "End-to-end WhatsApp Commerce — product catalogues, order management, payment links, and status updates via the Meta WhatsApp Cloud API. Fixed pricing.",
     overview: [
       "Product catalogues, checkout links, order confirmations, and payment integration — all delivered inside WhatsApp. We set up the full commerce stack on the official Meta API so you can transact at scale without a separate app or website.",
@@ -1393,7 +1393,7 @@ export const SERVICES: ServiceData[] = [
     column: "Digital & IT Solutions",
     title: "WhatsApp Chatbot Development",
     tagline: "Automate Customer Conversations on WhatsApp — 24/7",
-    metaTitle: "WhatsApp Chatbot Development Services | Conveys",
+    metaTitle: "WhatsApp Chatbot Development Services",
     metaDescription:
       "Build WhatsApp chatbots that qualify leads, answer FAQs, and handle orders 24/7. Rule-based and AI-powered. Meta-approved API only. Fixed pricing.",
     overview: [

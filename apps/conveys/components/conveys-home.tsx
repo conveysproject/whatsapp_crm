@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import type { ChangeEvent, FormEvent, JSX } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   trackCTAClick,
@@ -13,6 +14,15 @@ import {
   trackPhoneClick,
   trackServiceCardClick,
 } from "@/lib/analytics";
+import { getBlogCover } from "@/lib/blog-media";
+
+export interface FeaturedPostSummary {
+  slug: string;
+  title: string;
+  description: string;
+  category: string;
+  readingTime: string;
+}
 
 const STATS = [
   { value: "50+", label: "Projects Delivered" },
@@ -21,200 +31,128 @@ const STATS = [
   { value: "4", label: "Core Services" },
 ] as const;
 
-const SERVICES = [
+const CORE_SERVICES = [
   {
     href: "/services/web-development",
+    eyebrow: "01 · Web Engineering",
     label: "Web & App Development",
+    headline: "Fast, SEO-Ready Websites & Custom Web Apps Built to Convert",
     description:
-      "From idea to launch, we engineer fast, scalable websites and web applications tailored to your business goals. Responsive, SEO-ready, and built to convert.",
+      "From high-converting brand sites to full-stack portals and e-commerce platforms, we engineer fast Next.js and React applications tailored to your exact business workflows.",
     bullets: [
-      "Responsive, SEO-ready websites",
-      "Custom web applications & portals",
-      "E-commerce & booking platforms",
-      "Performance-optimised & accessible",
+      "Server-rendered Next.js sites built for Core Web Vitals & Google rankings",
+      "Custom client portals, booking engines & internal dashboards",
+      "Razorpay & Stripe e-commerce stores with inventory management",
+      "Clean, maintainable TypeScript codebases you own outright",
     ],
-    accent: "bg-blue-600",
-    badge: "text-blue-700 bg-blue-100",
-    visualBg: "from-blue-600 to-blue-800",
-    icon: (
-      <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" />
-      </svg>
-    ),
-    visual: (
-      <div className="relative h-full min-h-[260px] w-full overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 to-blue-900 p-8">
-        <div className="absolute inset-0 opacity-10" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, white 1px, transparent 0)", backgroundSize: "28px 28px" }} />
-        <div className="relative space-y-3">
-          <div className="flex items-center gap-2 rounded-lg bg-white/10 px-4 py-2 backdrop-blur-sm">
-            <div className="h-3 w-3 rounded-full bg-red-400" />
-            <div className="h-3 w-3 rounded-full bg-yellow-400" />
-            <div className="h-3 w-3 rounded-full bg-green-400" />
-            <div className="ml-2 flex-1 rounded bg-white/20 h-3" />
-          </div>
-          <div className="space-y-2 rounded-lg bg-white/10 p-4 backdrop-blur-sm">
-            <div className="h-2 w-3/4 rounded bg-white/50" />
-            <div className="h-2 w-1/2 rounded bg-white/30" />
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {[1,2,3,4,5,6].map(i => <div key={i} className="h-12 rounded-lg bg-white/20" />)}
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <div className="h-8 flex-1 rounded-lg bg-white/20" />
-            <div className="h-8 w-20 rounded-lg bg-blue-400/60" />
-          </div>
-        </div>
-      </div>
-    ),
+    image: "/images/services/web-development.jpg",
+    imageAlt: "Conveys IT custom web application dashboard and responsive tablet interface",
+    badgeClass: "bg-blue-50 text-brand-cobalt ring-blue-200/70",
   },
   {
     href: "/services/mobile-app-development",
+    eyebrow: "02 · Mobile Engineering",
     label: "Mobile App Development",
+    headline: "iOS & Android Apps Engineered for Speed and Retention",
     description:
-      "iOS and Android apps engineered for real-world performance. We own the full lifecycle — UX design, development, QA testing, and App Store submission.",
+      "Native-grade mobile experiences built in React Native, Expo, Swift, and Kotlin. We own the full lifecycle from UX prototyping and API integration to App Store and Play Store launch.",
     bullets: [
-      "Native iOS & Android apps",
-      "Full UX design & prototyping",
-      "QA testing & App Store submission",
-      "Post-launch maintenance & updates",
+      "Cross-platform React Native & native iOS/Android engineering",
+      "Interactive Figma wireframes and user-tested UX flows",
+      "Real-device QA testing across phones and tablets",
+      "End-to-end App Store & Google Play compliance and submission",
     ],
-    accent: "bg-indigo-600",
-    badge: "text-indigo-700 bg-indigo-100",
-    visualBg: "from-indigo-600 to-indigo-900",
-    icon: (
-      <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 8.25h3" />
-      </svg>
-    ),
-    visual: (
-      <div className="relative h-full min-h-[260px] w-full overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-900 p-8 flex items-center justify-center">
-        <div className="absolute inset-0 opacity-10" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, white 1px, transparent 0)", backgroundSize: "28px 28px" }} />
-        <div className="relative mx-auto w-36">
-          <div className="rounded-[2rem] border-4 border-white/30 bg-white/10 p-3 backdrop-blur-sm shadow-2xl">
-            <div className="mb-2 mx-auto h-4 w-16 rounded-full bg-white/30" />
-            <div className="space-y-2 rounded-2xl bg-white/10 p-3">
-              <div className="h-2 w-3/4 rounded bg-white/50" />
-              <div className="h-2 w-1/2 rounded bg-white/30" />
-              <div className="mt-2 grid grid-cols-2 gap-1.5">
-                {[1,2,3,4].map(i => <div key={i} className="h-10 rounded-xl bg-white/20" />)}
-              </div>
-              <div className="h-8 w-full rounded-xl bg-indigo-400/50 mt-2" />
-            </div>
-            <div className="mt-2 mx-auto h-3 w-10 rounded-full bg-white/30" />
-          </div>
-        </div>
-      </div>
-    ),
+    image: "/images/services/mobile-apps.jpg",
+    imageAlt: "iOS and Android mobile app dark and light interfaces engineered by Conveys IT",
+    badgeClass: "bg-indigo-50 text-indigo-700 ring-indigo-200/70",
   },
   {
     href: "/services/whatsapp-crm",
+    eyebrow: "03 · Conversational Commerce",
     label: "WhatsApp CRM & Business API",
+    headline: "Turn WhatsApp Into Your Highest-Converting Sales Channel",
     description:
-      "Turn WhatsApp into your most powerful sales channel. Automate conversations, run targeted campaigns, and manage your entire customer pipeline — all in one platform.",
+      "Built on the official Meta WhatsApp Cloud API — give your team a shared inbox, segmented broadcast campaigns, automated chatbot qualification, and full pipeline visibility.",
     bullets: [
-      "Automated conversation flows",
-      "Targeted broadcast campaigns",
-      "Full customer pipeline management",
-      "Meta Business API integration",
+      "Full Meta Business verification, WABA setup & template approvals",
+      "Multi-agent shared team inbox with lead assignment and history",
+      "Automated no-code and AI-powered qualification chatbot flows",
+      "Compliant targeted broadcasts with real-time delivery & reply tracking",
     ],
-    accent: "bg-emerald-600",
-    badge: "text-emerald-700 bg-emerald-100",
-    visualBg: "from-emerald-600 to-teal-800",
-    icon: (
-      <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" />
-      </svg>
-    ),
-    visual: (
-      <div className="relative h-full min-h-[260px] w-full overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-900 p-8">
-        <div className="absolute inset-0 opacity-10" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, white 1px, transparent 0)", backgroundSize: "28px 28px" }} />
-        <div className="relative space-y-3 max-w-[220px] ml-auto">
-          {[
-            { msg: "Hi! I'm interested in your services.", self: false },
-            { msg: "Great! Let me send you our portfolio.", self: true },
-            { msg: "Automated: Here's our latest work 👇", self: true },
-            { msg: "This looks amazing! Can we schedule a call?", self: false },
-          ].map((b, i) => (
-            <div key={i} className={`flex ${b.self ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[75%] rounded-2xl px-3 py-2 text-xs font-medium text-white shadow ${b.self ? "rounded-tr-sm bg-emerald-400/70" : "rounded-tl-sm bg-white/20 backdrop-blur-sm"}`}>
-                {b.msg}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    ),
+    image: "/images/services/whatsapp-crm.jpg",
+    imageAlt: "WhatsApp Business API CRM shared team inbox, automation routing, and analytics",
+    badgeClass: "bg-emerald-50 text-emerald-700 ring-emerald-200/70",
   },
   {
     href: "/services/ai-solutions",
-    label: "AI Solutions",
+    eyebrow: "04 · Applied AI",
+    label: "AI Solutions & Automation",
+    headline: "Practical AI Systems That Cut Manual Work and Cost",
     description:
-      "Embed intelligent automation into your business. From AI-powered chatbots and document processing to custom LLM integrations — we build AI that works in the real world.",
+      "Embed Claude, GPT-4o, and Gemini directly into your operations. We build grounded RAG assistants, automated document extraction pipelines, and intelligent workflows with measurable ROI.",
     bullets: [
-      "Custom AI chatbots & virtual assistants",
-      "Document & data extraction pipelines",
-      "LLM integrations (Claude, GPT, Gemini)",
-      "AI-powered analytics & recommendations",
+      "Custom AI support & lead-qualification assistants across web and WhatsApp",
+      "Automated invoice, PO, and contract data extraction into your ERP",
+      "Private RAG knowledge bases over your internal PDFs and databases",
+      "Human-in-the-loop guardrails, accuracy tuning & cost monitoring",
     ],
-    accent: "bg-violet-600",
-    badge: "text-violet-700 bg-violet-100",
-    visualBg: "from-violet-600 to-purple-900",
-    icon: (
-      <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423L16.5 15.75l.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z" />
-      </svg>
-    ),
-    visual: (
-      <div className="relative h-full min-h-[260px] w-full overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-purple-900 p-8">
-        <div className="absolute inset-0 opacity-10" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, white 1px, transparent 0)", backgroundSize: "28px 28px" }} />
-        <div className="relative space-y-3">
-          {/* AI prompt/response mockup */}
-          <div className="rounded-xl bg-white/10 p-4 backdrop-blur-sm">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="h-6 w-6 rounded-full bg-violet-400/60 flex items-center justify-center">
-                <div className="h-2 w-2 rounded-full bg-white" />
-              </div>
-              <div className="h-2 w-20 rounded bg-white/40" />
-            </div>
-            <div className="space-y-1.5">
-              <div className="h-2 w-full rounded bg-white/30" />
-              <div className="h-2 w-5/6 rounded bg-white/30" />
-              <div className="h-2 w-4/6 rounded bg-white/30" />
-            </div>
-          </div>
-          <div className="rounded-xl bg-violet-400/30 p-4 backdrop-blur-sm">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="h-6 w-6 rounded-full bg-white/30 flex items-center justify-center">
-                <svg className="h-3 w-3 text-white" fill="currentColor" viewBox="0 0 20 20"><path d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" /></svg>
-              </div>
-              <div className="h-2 w-16 rounded bg-white/40" />
-            </div>
-            <div className="space-y-1.5">
-              <div className="h-2 w-full rounded bg-white/50" />
-              <div className="h-2 w-3/4 rounded bg-white/50" />
-            </div>
-          </div>
-          <div className="flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-2.5">
-            <div className="h-2 flex-1 rounded bg-white/20" />
-            <div className="h-6 w-6 rounded-lg bg-violet-400/60" />
-          </div>
-        </div>
-      </div>
-    ),
+    image: "/images/services/ai-solutions.jpg",
+    imageAlt: "Enterprise AI reasoning engine connecting structured documents and intelligent chat analytics",
+    badgeClass: "bg-violet-50 text-violet-700 ring-violet-200/70",
+  },
+] as const;
+
+const SPECIALIZED_PILLARS = [
+  {
+    title: "Cloud & Site Migration",
+    description: "Zero-downtime CMS/hosting moves, AWS/GCP/Azure setup, CI/CD pipelines & DBA.",
+    href: "/services/site-migration",
+    image: "/images/services/cloud-devops.jpg",
+    imageAlt: "Cloud infrastructure clusters and zero-downtime site migration architecture",
+    links: [
+      { label: "Site Migration", href: "/services/site-migration" },
+      { label: "Cloud Infrastructure", href: "/services/cloud-infrastructure-setup" },
+      { label: "DevOps & CI/CD", href: "/services/devops-cicd" },
+    ],
+  },
+  {
+    title: "SaaS & Product Engineering",
+    description: "Multi-tenant SaaS platforms, rapid MVPs, B2B portals & custom API integrations.",
+    href: "/services/saas-product-development",
+    image: "/images/services/saas-product.jpg",
+    imageAlt: "Multi-tenant SaaS analytics dashboard and API integration ecosystem",
+    links: [
+      { label: "SaaS Development", href: "/services/saas-product-development" },
+      { label: "MVP Development", href: "/services/mvp-development" },
+      { label: "Custom Software", href: "/services/custom-software-development" },
+    ],
   },
 ] as const;
 
 const WHY_US = [
-  { title: "Fast Delivery", body: "Ship in weeks, not months — with weekly progress updates so you're never in the dark." },
-  { title: "Transparent Pricing", body: "Flat-rate quotes with no hidden costs or surprise invoices. What you see is what you pay." },
-  { title: "In-House Team", body: "Designers, developers, and QA engineers all under one roof. No outsourcing, full accountability." },
-  { title: "Long-Term Support", body: "We stay with you after launch — maintenance, updates, and improvements on demand." },
+  {
+    title: "Fast Delivery",
+    body: "Ship in weeks, not months — with staging links and weekly progress demos so you are never in the dark.",
+  },
+  {
+    title: "Transparent Fixed Pricing",
+    body: "Clear flat-rate proposals with defined milestones. No hourly padding, hidden add-ons, or surprise invoices.",
+  },
+  {
+    title: "100% In-House Mumbai Team",
+    body: "Product designers, full-stack engineers, and QA specialists under one roof — zero outsourcing to anonymous freelancers.",
+  },
+  {
+    title: "Full IP Ownership & Support",
+    body: "Every repository, domain, cloud account, and design file belongs to you, backed by responsive post-launch support.",
+  },
 ] as const;
 
 const STEPS = [
-  { num: "01", title: "Discover", body: "We learn your goals, users, and constraints before writing a single line of code." },
-  { num: "02", title: "Design", body: "Wireframes and prototypes built around your brand and your customers' needs." },
-  { num: "03", title: "Build", body: "Agile development with regular check-ins — you see real progress every week." },
-  { num: "04", title: "Deliver", body: "Launch, handover, and ongoing support so your product keeps performing long-term." },
+  { num: "01", title: "Discover", body: "We map your goals, users, constraints, and ROI targets — and deliver a fixed-price scope before any code is written." },
+  { num: "02", title: "Design", body: "High-fidelity wireframes and interactive Figma prototypes tailored to your brand and conversion journey." },
+  { num: "03", title: "Build", body: "Agile engineering sprints with weekly staging previews so you test real working software from week one." },
+  { num: "04", title: "Deliver", body: "Production rollout, SEO & analytics verification, team handover, and long-term maintenance on demand." },
 ] as const;
 
 const TESTIMONIALS = [
@@ -236,7 +174,20 @@ const TESTIMONIALS = [
   },
 ] as const;
 
-export function ConveysHome(): JSX.Element {
+const FEATURED_CITIES = [
+  { name: "London", slug: "london" },
+  { name: "Dubai", slug: "dubai" },
+  { name: "Singapore", slug: "singapore" },
+  { name: "Sydney", slug: "sydney" },
+  { name: "Toronto", slug: "toronto" },
+  { name: "New York", slug: "new-york" },
+] as const;
+
+export function ConveysHome({
+  featuredPosts = [],
+}: {
+  featuredPosts?: FeaturedPostSummary[];
+}): JSX.Element {
   const [form, setForm] = useState({ name: "", email: "", phone: "", service: "", message: "" });
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
@@ -276,7 +227,7 @@ export function ConveysHome(): JSX.Element {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(form),
       });
-      const data = await res.json() as { ok?: boolean; error?: string };
+      const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok) {
         setStatus("error");
         const msg = data.error ?? "Something went wrong, please try again.";
@@ -296,205 +247,391 @@ export function ConveysHome(): JSX.Element {
 
   return (
     <main id="main-content">
-
       {/* ── Hero ── */}
-      <section className="relative overflow-hidden bg-slate-900">
+      <section className="relative overflow-hidden bg-brand-navy bg-tech-grid pb-24 pt-16 sm:pb-28 sm:pt-20 lg:pb-32 lg:pt-24">
         <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-          <div className="absolute -left-40 -top-40 h-[36rem] w-[36rem] rounded-full bg-blue-700/25 blur-3xl" />
-          <div className="absolute -right-32 top-0 h-96 w-96 rounded-full bg-sky-500/15 blur-3xl" />
-          <div className="absolute bottom-0 left-1/2 h-64 w-[40rem] -translate-x-1/2 rounded-full bg-blue-600/20 blur-3xl" />
+          <div className="absolute -left-32 -top-32 h-[30rem] w-[30rem] rounded-full bg-brand-cobalt/30 blur-3xl" />
+          <div className="absolute right-0 top-10 h-96 w-96 rounded-full bg-brand-sky/15 blur-3xl" />
         </div>
-        <div className="relative mx-auto max-w-6xl px-4 pb-28 pt-24 text-center sm:px-6 sm:pb-36 sm:pt-32 lg:px-8 lg:pt-40">
-          <span className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em] text-sky-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
-            Conveys Information Technology
-          </span>
-          <h1 className="mx-auto mt-6 max-w-4xl text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl">
-            We Build Digital Products That Move{" "}
-            <span className="bg-gradient-to-r from-sky-400 to-blue-400 bg-clip-text text-transparent">
-              Businesses Forward
+
+        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
+          <div className="lg:col-span-6">
+            <span className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-400/10 px-3.5 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-sky-300">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              Conveys Information Technology · Mumbai
             </span>
-          </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">
-            From custom web apps to WhatsApp automation — we engineer technology that drives real growth for SMBs and enterprises across India.
-          </p>
-          <div className="mt-10 flex flex-wrap justify-center gap-4">
-            <a
-              href="#contact"
-              onClick={() => trackCTAClick("Start a Project", "#contact", "hero")}
-              className="inline-flex items-center justify-center rounded-full bg-white px-8 py-3.5 text-sm font-bold text-blue-700 shadow-lg transition hover:bg-blue-50"
-            >
-              Start a Project →
-            </a>
-            <a
-              href="#services"
-              onClick={() => trackCTAClick("See Our Services", "#services", "hero")}
-              className="inline-flex items-center justify-center rounded-full border border-white/20 bg-white/5 px-8 py-3.5 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/10"
-            >
-              See Our Services
-            </a>
+
+            <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[3.35rem] lg:leading-[1.08]">
+              Digital Products Engineered to{" "}
+              <span className="bg-gradient-to-r from-sky-300 via-sky-400 to-blue-400 bg-clip-text text-transparent">
+                Move Businesses Forward
+              </span>
+            </h1>
+
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
+              We design and ship high-converting web platforms, native mobile apps, official WhatsApp CRM automation, and practical AI systems — built in-house in Mumbai at fixed pricing.
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+              <a
+                href="#contact"
+                onClick={() => trackCTAClick("Start a Project", "#contact", "hero")}
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-bold text-brand-navy shadow-lg transition hover:bg-sky-50"
+              >
+                Start a Project
+                <span aria-hidden="true">→</span>
+              </a>
+              <a
+                href="#services"
+                onClick={() => trackCTAClick("See Our Services", "#services", "hero")}
+                className="inline-flex items-center justify-center rounded-full border border-white/20 bg-white/5 px-7 py-3.5 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/10"
+              >
+                Explore Services
+              </a>
+            </div>
+
+            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/10 pt-6 text-xs font-medium text-slate-300">
+              <span className="flex items-center gap-1.5">
+                <span className="text-emerald-400" aria-hidden="true">✓</span> Fixed-price quotes
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="text-emerald-400" aria-hidden="true">✓</span> 100% IP ownership
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="text-emerald-400" aria-hidden="true">✓</span> 24-hour response SLA
+              </span>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6">
+            <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-slate-900/60 p-2 shadow-elevated backdrop-blur-sm">
+              <div className="overflow-hidden rounded-xl">
+                <Image
+                  src="/images/hero-showcase.jpg"
+                  alt="Conveys IT unified web dashboard, mobile app, WhatsApp CRM pipeline, and AI architecture"
+                  width={1408}
+                  height={768}
+                  priority
+                  className="h-auto w-full object-cover"
+                />
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-3 py-2 font-mono text-[11px] text-slate-300">
+                <span>Next.js · React Native · Meta Cloud API · AI</span>
+                <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  Production Ready
+                </span>
+              </div>
+            </div>
           </div>
         </div>
-
-        {/* Stats floating over the section break */}
-        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-white to-transparent" aria-hidden="true" />
       </section>
 
       {/* ── Stats Bar ── */}
-      <section className="relative z-10 -mt-8 bg-transparent" aria-label="Stats">
+      <section className="relative z-10 -mt-12" aria-label="Company Track Record">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-          <dl className="grid grid-cols-2 divide-x divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-xl md:grid-cols-4 md:divide-y-0">
+          <dl className="grid grid-cols-2 divide-x divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-elevated md:grid-cols-4 md:divide-y-0">
             {STATS.map((s) => (
-              <div key={s.label} className="flex flex-col items-center px-8 py-6 text-center">
-                <dt className="text-4xl font-extrabold text-blue-700">{s.value}</dt>
-                <dd className="mt-1 text-sm font-medium text-slate-500">{s.label}</dd>
+              <div key={s.label} className="flex flex-col items-center px-6 py-7 text-center">
+                <dt className="text-3xl font-extrabold tracking-tight text-brand-cobalt sm:text-4xl">{s.value}</dt>
+                <dd className="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-500">{s.label}</dd>
               </div>
             ))}
           </dl>
         </div>
       </section>
 
-      {/* ── Services ── */}
-      <section id="services" className="scroll-mt-20 bg-white py-24 sm:py-32">
+      {/* ── Core Services ── */}
+      <section id="services" className="scroll-mt-20 bg-white py-24 sm:py-28">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-sm font-bold uppercase tracking-widest text-blue-600">What We Build</p>
-            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-              End-to-End Technology Solutions
-            </h2>
-            <p className="mt-3 text-base text-slate-500">
-              Designed, built, and delivered in-house — no outsourcing, no surprises.
-            </p>
+          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+            <div className="max-w-2xl">
+              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-brand-cobalt">
+                What We Build
+              </p>
+              <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+                End-to-End Technology Solutions
+              </h2>
+              <p className="mt-3 text-base leading-relaxed text-slate-600">
+                Designed, built, and shipped in-house — transparent scope, production code, and zero outsourcing.
+              </p>
+            </div>
+            <Link
+              href="/services"
+              className="inline-flex items-center gap-2 self-start rounded-full border border-slate-200 bg-slate-50 px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:border-brand-cobalt hover:bg-blue-50 hover:text-brand-cobalt md:self-auto"
+            >
+              View All 30 Services →
+            </Link>
           </div>
 
-          <div className="mt-20 space-y-20">
-            {SERVICES.map((service, i) => (
+          <div className="mt-16 space-y-20">
+            {CORE_SERVICES.map((service, i) => (
               <div
                 key={service.label}
-                className={`grid items-center gap-12 lg:grid-cols-2 ${i % 2 === 1 ? "lg:[&>*:first-child]:order-2" : ""}`}
+                className="grid items-center gap-10 rounded-3xl border border-slate-200/80 bg-slate-50/70 p-6 sm:p-10 lg:grid-cols-12 lg:gap-12"
               >
-
-                {/* Text side */}
-                <div>
-                  <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold ${service.badge}`}>
-                    <span className="flex h-5 w-5 items-center justify-center">{service.icon}</span>
-                    {service.label}
+                <div className={`lg:col-span-6 ${i % 2 === 1 ? "lg:order-2" : ""}`}>
+                  <span className={`inline-flex items-center rounded-full px-3 py-1 font-mono text-xs font-semibold ring-1 ${service.badgeClass}`}>
+                    {service.eyebrow}
                   </span>
                   <h3 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-                    {service.label}
+                    {service.headline}
                   </h3>
-                  <p className="mt-3 text-base leading-relaxed text-slate-500">{service.description}</p>
+                  <p className="mt-3 text-base leading-relaxed text-slate-600">{service.description}</p>
                   <ul className="mt-6 space-y-3">
                     {service.bullets.map((b) => (
                       <li key={b} className="flex items-start gap-3 text-sm text-slate-700">
                         <svg className="mt-0.5 h-5 w-5 flex-shrink-0 text-emerald-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clipRule="evenodd" />
+                          <path
+                            fillRule="evenodd"
+                            d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z"
+                            clipRule="evenodd"
+                          />
                         </svg>
-                        {b}
+                        <span>{b}</span>
                       </li>
                     ))}
                   </ul>
-                  <Link
-                    href={service.href}
-                    onClick={() => trackServiceCardClick(service.label, service.href)}
-                    className="mt-8 inline-flex items-center gap-2 rounded-full bg-slate-900 px-6 py-3 text-sm font-bold text-white transition hover:bg-blue-700"
-                  >
-                    Learn More
-                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
-                    </svg>
-                  </Link>
+                  <div className="mt-8 flex flex-wrap items-center gap-4">
+                    <Link
+                      href={service.href}
+                      onClick={() => trackServiceCardClick(service.label, service.href)}
+                      className="inline-flex items-center gap-2 rounded-full bg-brand-navy px-6 py-3 text-sm font-bold text-white transition hover:bg-brand-cobalt"
+                    >
+                      Explore {service.label}
+                      <span aria-hidden="true">→</span>
+                    </Link>
+                    {service.href === "/services/whatsapp-crm" && (
+                      <a
+                        href="https://wbmsg.com"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm font-bold text-emerald-700 transition hover:text-emerald-800 hover:underline"
+                      >
+                        Try WBMSG Free →
+                      </a>
+                    )}
+                  </div>
                 </div>
 
-                {/* Visual side */}
-                <div className="h-full">{service.visual}</div>
+                <div className={`lg:col-span-6 ${i % 2 === 1 ? "lg:order-1" : ""}`}>
+                  <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-brand-navy shadow-card">
+                    <Image
+                      src={service.image}
+                      alt={service.imageAlt}
+                      width={1200}
+                      height={900}
+                      className="aspect-[4/3] w-full object-cover"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Specialized Engineering Pillars */}
+          <div className="mt-16 grid gap-8 lg:grid-cols-2">
+            {SPECIALIZED_PILLARS.map((pillar) => (
+              <div
+                key={pillar.title}
+                className="grid overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card sm:grid-cols-12"
+              >
+                <div className="sm:col-span-5">
+                  <Image
+                    src={pillar.image}
+                    alt={pillar.imageAlt}
+                    width={1200}
+                    height={900}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div className="flex flex-col justify-between p-6 sm:col-span-7">
+                  <div>
+                    <h3 className="text-lg font-extrabold text-slate-900">{pillar.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600">{pillar.description}</p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {pillar.links.map((l) => (
+                        <Link
+                          key={l.href}
+                          href={l.href}
+                          className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 transition hover:border-brand-cobalt hover:bg-blue-50 hover:text-brand-cobalt"
+                        >
+                          {l.label}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                  <Link
+                    href={pillar.href}
+                    className="mt-5 inline-flex items-center gap-1 text-sm font-bold text-brand-cobalt hover:text-brand-royal"
+                  >
+                    See details →
+                  </Link>
+                </div>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ── Why Conveys ── */}
-      <section id="about" className="scroll-mt-20 bg-slate-50 py-20 sm:py-24">
+      {/* ── Featured Work (Portfolio Highlight) ── */}
+      <section className="border-y border-slate-200/80 bg-slate-50 bg-tech-grid-light py-20 sm:py-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="grid items-center gap-14 lg:grid-cols-2">
-            <div>
-              <p className="text-sm font-bold uppercase tracking-widest text-blue-600">Why Conveys</p>
-              <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-                Why Businesses Choose Us
-              </h2>
-              <p className="mt-4 text-base leading-relaxed text-slate-500">
-                We&apos;re not just a vendor — we&apos;re your long-term technology partner. Every solution we build is designed around your business outcomes, not generic templates or cookie-cutter approaches.
+          <div className="grid items-center gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-brand-cobalt">
+                Featured Shipped Work
               </p>
-              <Link
-                href="/#contact"
-                onClick={() => trackCTAClick("Work With Us", "/#contact", "why-us")}
-                className="mt-8 inline-flex rounded-full bg-blue-700 px-6 py-3 text-sm font-bold text-white shadow-md transition hover:bg-blue-800"
-              >
-                Work With Us →
+              <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">
+                MyFinWork — 1,250+ Enrolled Students Across India
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-slate-600">
+                A stock market training platform featuring course discovery, expert instructor profiles, and conversion-focused lead generation built by Conveys IT.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {["WordPress", "GoDaddy Hosting", "MySQL", "SMTP", "DNS"].map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+              <div className="mt-8 flex flex-wrap gap-4">
+                <Link
+                  href="/portfolio"
+                  className="inline-flex items-center rounded-full bg-brand-cobalt px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-royal"
+                >
+                  View Full Portfolio →
+                </Link>
+                <a
+                  href="https://myfinwork.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center rounded-full border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-slate-700 transition hover:border-slate-400"
+                >
+                  Visit Live Site
+                </a>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7">
+              <Link href="/portfolio" className="group block overflow-hidden rounded-2xl border border-slate-200 bg-brand-navy p-3 shadow-elevated">
+                <div className="flex items-center gap-1.5 pb-2.5 pl-1">
+                  <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+                  <span className="ml-2 font-mono text-[11px] text-slate-400">myfinwork.com</span>
+                </div>
+                <div className="h-72 overflow-hidden rounded-xl bg-white sm:h-80">
+                  <Image
+                    src="/portfolio/MyFinWork.png"
+                    alt="MyFinWork stock market training platform built by Conveys IT"
+                    width={1440}
+                    height={3600}
+                    className="w-full object-cover object-top transition duration-700 group-hover:scale-[1.02]"
+                  />
+                </div>
               </Link>
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {WHY_US.map((w) => (
-                <div key={w.title} className="flex items-start gap-4 rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
-                  <div className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-blue-100">
-                    <svg className="h-4 w-4 text-blue-700" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                      <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                  <div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Why Conveys + Studio Visual ── */}
+      <section id="about" className="scroll-mt-20 bg-white py-24 sm:py-28">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="grid items-center gap-12 lg:grid-cols-12">
+            <div className="lg:col-span-6">
+              <div className="overflow-hidden rounded-3xl border border-slate-200 shadow-elevated">
+                <Image
+                  src="/images/about-studio.jpg"
+                  alt="Conveys Information Technology in-house software engineering studio in Mumbai"
+                  width={1408}
+                  height={768}
+                  className="h-auto w-full object-cover"
+                />
+              </div>
+            </div>
+
+            <div className="lg:col-span-6">
+              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-brand-cobalt">
+                Why Conveys
+              </p>
+              <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+                An Engineering Partner, Not a Body Shop
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-slate-600">
+                Based in Dombivli West, Mumbai, our in-house team designs and ships custom software around your business outcomes — never generic templates, never outsourced handoffs.
+              </p>
+
+              <div className="mt-8 grid gap-4 sm:grid-cols-2">
+                {WHY_US.map((w) => (
+                  <div key={w.title} className="rounded-2xl border border-slate-200/80 bg-slate-50 p-5">
                     <h3 className="text-sm font-bold text-slate-900">{w.title}</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-500">{w.body}</p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{w.body}</p>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
+
+              <div className="mt-8 flex flex-wrap gap-4">
+                <Link
+                  href="/#contact"
+                  onClick={() => trackCTAClick("Work With Us", "/#contact", "why-us")}
+                  className="inline-flex rounded-full bg-brand-cobalt px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-royal"
+                >
+                  Work With Us →
+                </Link>
+                <Link
+                  href="/about"
+                  className="inline-flex rounded-full border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-slate-700 transition hover:border-brand-cobalt hover:text-brand-cobalt"
+                >
+                  About Our Studio
+                </Link>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
       {/* ── Mid CTA Strip ── */}
-      <section className="bg-blue-700 py-14" aria-label="Call to action">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col items-center justify-between gap-6 text-center sm:flex-row sm:text-left">
-            <div>
-              <h2 className="text-2xl font-extrabold text-white">Have a project in mind?</h2>
-              <p className="mt-1 text-sm text-blue-200">Tell us about it — we respond within 24 hours.</p>
-            </div>
-            <a
-              href="#contact"
-              onClick={() => trackCTAClick("Book a Free Call", "#contact", "mid-banner")}
-              className="inline-flex flex-shrink-0 items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-bold text-blue-700 shadow-lg transition hover:bg-blue-50"
-            >
-              Book a Free Call
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
-              </svg>
-            </a>
+      <section className="bg-gradient-to-r from-brand-royal via-brand-cobalt to-sky-600 py-14" aria-label="Call to action">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-4 text-center sm:flex-row sm:px-6 sm:text-left lg:px-8">
+          <div>
+            <h2 className="text-2xl font-extrabold text-white">Have a project in mind?</h2>
+            <p className="mt-1 text-sm text-blue-100">Share your goals — we reply within 24 hours with a scoped, fixed-price plan.</p>
           </div>
+          <a
+            href="#contact"
+            onClick={() => trackCTAClick("Book a Free Call", "#contact", "mid-banner")}
+            className="inline-flex flex-shrink-0 items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-bold text-brand-royal shadow-lg transition hover:bg-blue-50"
+          >
+            Book a Free Call
+            <span aria-hidden="true">→</span>
+          </a>
         </div>
       </section>
 
       {/* ── How We Work ── */}
-      <section className="bg-slate-900 py-20 sm:py-24" aria-label="How We Work">
+      <section className="bg-brand-navy py-24" aria-label="How We Work">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="text-sm font-bold uppercase tracking-widest text-sky-400">Our Process</p>
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-sky-400">Our Process</p>
             <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-              How We Work
+              Four Clear Stages From Scope to Launch
             </h2>
           </div>
           <div className="relative mt-14">
-            {/* connector line */}
             <div className="absolute left-0 right-0 top-8 hidden h-px bg-white/10 lg:block" aria-hidden="true" />
             <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map((step) => (
-                <div key={step.num} className="relative flex flex-col">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-white/5 text-xl font-extrabold text-blue-400 backdrop-blur-sm">
+                <div key={step.num} className="relative rounded-2xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur-sm">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-sky-400/30 bg-brand-royal/60 font-mono text-lg font-bold text-sky-300">
                     {step.num}
                   </div>
-                  <h3 className="mt-5 text-base font-bold text-white">{step.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-400">{step.body}</p>
+                  <h3 className="mt-5 text-lg font-bold text-white">{step.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-300">{step.body}</p>
                 </div>
               ))}
             </div>
@@ -503,23 +640,25 @@ export function ConveysHome(): JSX.Element {
       </section>
 
       {/* ── Testimonials ── */}
-      <section className="bg-white py-20 sm:py-24">
+      <section className="bg-white py-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="text-sm font-bold uppercase tracking-widest text-blue-600">Testimonials</p>
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-brand-cobalt">Client Proof</p>
             <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
               What Our Clients Say
             </h2>
           </div>
           <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {TESTIMONIALS.map((t) => (
-              <figure key={t.name} className="relative flex flex-col rounded-2xl border border-slate-100 bg-slate-50 p-6 shadow-sm">
-                <span className="absolute -top-3 left-6 text-6xl font-extrabold leading-none text-blue-100 select-none" aria-hidden="true">&ldquo;</span>
-                <blockquote className="relative z-10 mt-4 flex-1 text-sm leading-relaxed text-slate-600">
-                  {t.quote}
+              <figure key={t.name} className="relative flex flex-col rounded-2xl border border-slate-200/80 bg-slate-50/70 p-6 shadow-card">
+                <div className="flex gap-1 text-amber-400" aria-label="5 out of 5 rating">
+                  {"★★★★★"}
+                </div>
+                <blockquote className="mt-4 flex-1 text-sm leading-relaxed text-slate-700">
+                  &ldquo;{t.quote}&rdquo;
                 </blockquote>
-                <figcaption className="mt-6 flex items-center gap-3 border-t border-slate-100 pt-4">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-700 text-xs font-bold text-white">
+                <figcaption className="mt-6 flex items-center gap-3 border-t border-slate-200/80 pt-4">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-royal text-xs font-bold text-white">
                     {t.name[0]}
                   </div>
                   <p className="text-sm font-bold text-slate-900">{t.name}</p>
@@ -530,19 +669,120 @@ export function ConveysHome(): JSX.Element {
         </div>
       </section>
 
+      {/* ── Global Delivery Coverage ── */}
+      <section className="border-t border-slate-100 bg-slate-50 py-20">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
+          <div className="lg:col-span-6">
+            <p className="font-mono text-xs font-semibold uppercase tracking-widest text-brand-cobalt">
+              Mumbai Roots · Global Reach
+            </p>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">
+              Serving Businesses Across India &amp; Worldwide
+            </h2>
+            <p className="mt-4 text-base leading-relaxed text-slate-600">
+              From Dombivli West, Mumbai to timezone-aligned engineering partnerships across the UK, UAE, Singapore, Australia, Canada, and the USA.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2">
+              {FEATURED_CITIES.map((city) => (
+                <Link
+                  key={city.slug}
+                  href={`/locations/${city.slug}`}
+                  className="rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-cobalt hover:text-brand-cobalt"
+                >
+                  {city.name}
+                </Link>
+              ))}
+              <Link
+                href="/locations"
+                className="rounded-full bg-blue-50 px-4 py-1.5 text-xs font-bold text-brand-cobalt hover:bg-blue-100"
+              >
+                All Locations →
+              </Link>
+            </div>
+          </div>
+          <div className="lg:col-span-6">
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-brand-navy shadow-card">
+              <Image
+                src="/images/global-delivery.jpg"
+                alt="Global software engineering delivery network connecting Mumbai to London, Dubai, Singapore, Sydney, Toronto, and New York"
+                width={1408}
+                height={768}
+                className="h-auto w-full object-cover"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Latest Engineering Guides (Blog) ── */}
+      {featuredPosts.length > 0 && (
+        <section className="bg-white py-20 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div>
+                <p className="font-mono text-xs font-semibold uppercase tracking-widest text-brand-cobalt">
+                  Resources &amp; Guides
+                </p>
+                <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">
+                  Latest From Our Engineering Blog
+                </h2>
+              </div>
+              <Link href="/blog" className="text-sm font-bold text-brand-cobalt hover:text-brand-royal">
+                Read all articles →
+              </Link>
+            </div>
+
+            <div className="mt-10 grid gap-6 md:grid-cols-3">
+              {featuredPosts.map((post) => {
+                const cover = getBlogCover(post.category, post.title);
+                return (
+                <Link
+                  key={post.slug}
+                  href={`/blog/${post.slug}`}
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-elevated"
+                >
+                  <div className="aspect-video overflow-hidden bg-brand-navy">
+                    <Image
+                      src={cover.src}
+                      alt={cover.alt}
+                      width={1280}
+                      height={720}
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="flex flex-1 flex-col p-6">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold uppercase tracking-wider text-brand-cobalt">{post.category}</span>
+                      <span className="text-slate-400">{post.readingTime}</span>
+                    </div>
+                    <h3 className="mt-2.5 text-base font-bold leading-snug text-slate-900 group-hover:text-brand-cobalt">
+                      {post.title}
+                    </h3>
+                    <p className="mt-2 flex-1 text-sm text-slate-600 line-clamp-2">{post.description}</p>
+                    <span className="mt-4 text-xs font-bold text-brand-cobalt">Read guide →</span>
+                  </div>
+                </Link>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* ── Contact ── */}
-      <section id="contact" className="scroll-mt-20 bg-gradient-to-br from-blue-800 via-blue-700 to-sky-600 py-20 sm:py-24">
+      <section id="contact" className="scroll-mt-20 bg-gradient-to-br from-brand-navy via-brand-royal to-brand-cobalt py-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="grid items-start gap-12 lg:grid-cols-2">
-            <div className="text-white">
-              <p className="text-sm font-bold uppercase tracking-widest text-blue-200">Get In Touch</p>
+          <div className="grid items-start gap-12 lg:grid-cols-12">
+            <div className="text-white lg:col-span-5">
+              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-sky-300">Get In Touch</p>
               <h2 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
                 Ready to Build Something Great?
               </h2>
               <p className="mt-4 text-base leading-relaxed text-blue-100">
-                Tell us about your project and we&apos;ll get back to you within 24 hours.
+                Tell us what you are building and we will reply within 24 hours with clear next steps and a fixed-price quote.
               </p>
-              <div className="mt-8 space-y-4 rounded-2xl bg-white/10 p-6 text-sm backdrop-blur-sm">
+
+              <div className="mt-8 space-y-4 rounded-2xl border border-white/15 bg-white/10 p-6 text-sm backdrop-blur-md">
                 <div>
                   <p className="font-bold text-white">Conveys Information Technology</p>
                   <p className="mt-1 text-blue-100">
@@ -551,138 +791,159 @@ export function ConveysHome(): JSX.Element {
                     Mumbai, Maharashtra 421202
                   </p>
                 </div>
-                <a href="mailto:info@conveys.in" onClick={() => trackEmailClick("homepage")} className="block text-blue-100 hover:text-white">
+                <a
+                  href="mailto:info@conveys.in"
+                  onClick={() => trackEmailClick("homepage")}
+                  className="block font-medium text-sky-200 transition hover:text-white"
+                >
                   info@conveys.in
                 </a>
-                <a href="tel:+919907072035" onClick={() => trackPhoneClick("homepage")} className="block font-bold text-white hover:text-blue-200">
+                <a
+                  href="tel:+919907072035"
+                  onClick={() => trackPhoneClick("homepage")}
+                  className="block text-base font-bold text-white transition hover:text-sky-200"
+                >
                   +91 99070 72035
                 </a>
               </div>
             </div>
 
-            <form
-              className="rounded-2xl bg-white p-8 shadow-xl"
-              onSubmit={handleSubmit}
-            >
-              <h3 className="text-lg font-bold text-slate-900">Send a Message</h3>
+            <div className="lg:col-span-7">
+              <form className="rounded-3xl bg-white p-7 shadow-elevated sm:p-9" onSubmit={handleSubmit}>
+                <h3 className="text-xl font-extrabold text-slate-900">Request a Free Project Quote</h3>
+                <p className="mt-1 text-sm text-slate-500">No obligation · Response within 24 hours</p>
 
-              {status === "success" ? (
-                <div className="mt-6 flex flex-col items-center py-8 text-center">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
-                    <svg className="h-8 w-8 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
-                  </div>
-                  <h4 className="mt-4 text-lg font-bold text-slate-900">Message sent!</h4>
-                  <p className="mt-2 text-sm text-slate-500">We&apos;ll reply within 24 hours. Talk soon!</p>
-                </div>
-              ) : (
-                <div className="mt-5 space-y-4">
-                  <div>
-                    <label htmlFor="cf-name" className="sr-only">Name</label>
-                    <input
-                      id="cf-name"
-                      name="name"
-                      required
-                      placeholder="Your name"
-                      value={form.name}
-                      onChange={handleChange}
-                      onFocus={() => handleFocus("name")}
-                      disabled={status === "loading"}
-                      className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="cf-email" className="sr-only">Email</label>
-                    <input
-                      id="cf-email"
-                      name="email"
-                      type="email"
-                      required
-                      placeholder="Email address"
-                      value={form.email}
-                      onChange={handleChange}
-                      onFocus={() => handleFocus("email")}
-                      disabled={status === "loading"}
-                      className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="cf-phone" className="sr-only">Phone</label>
-                    <input
-                      id="cf-phone"
-                      name="phone"
-                      type="tel"
-                      placeholder="Phone number (optional)"
-                      value={form.phone}
-                      onChange={handleChange}
-                      onFocus={() => handleFocus("phone")}
-                      disabled={status === "loading"}
-                      className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="cf-service" className="sr-only">Service interested in</label>
-                    <select
-                      id="cf-service"
-                      name="service"
-                      required
-                      value={form.service}
-                      onChange={handleChange}
-                      onFocus={() => handleFocus("service")}
-                      disabled={status === "loading"}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400"
-                    >
-                      <option value="" disabled>Service interested in…</option>
-                      <option>Web &amp; App Development</option>
-                      <option>Mobile App Development</option>
-                      <option>WhatsApp CRM &amp; Business API</option>
-                      <option>AI Solutions</option>
-                      <option>Other / General Enquiry</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="cf-msg" className="sr-only">Message</label>
-                    <textarea
-                      id="cf-msg"
-                      name="message"
-                      rows={4}
-                      required
-                      placeholder="Tell us about your project…"
-                      value={form.message}
-                      onChange={handleChange}
-                      onFocus={() => handleFocus("message")}
-                      disabled={status === "loading"}
-                      className="w-full resize-none rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400"
-                    />
-                  </div>
-                  {status === "error" && (
-                    <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                      {errorMsg}
+                {status === "success" ? (
+                  <div className="mt-8 flex flex-col items-center py-8 text-center">
+                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
+                      <svg className="h-8 w-8 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
                     </div>
-                  )}
-                  <button
-                    type="submit"
-                    disabled={status === "loading"}
-                    className="w-full rounded-lg bg-blue-700 py-3.5 text-sm font-bold text-white shadow transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-70"
-                  >
-                    {status === "loading" ? (
-                      <span className="flex items-center justify-center gap-2">
-                        <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                        </svg>
-                        Sending…
-                      </span>
-                    ) : "Send Message"}
-                  </button>
-                </div>
-              )}
-            </form>
+                    <h4 className="mt-4 text-lg font-bold text-slate-900">Message sent!</h4>
+                    <p className="mt-2 text-sm text-slate-600">We&apos;ll reply within 24 hours. Talk soon!</p>
+                  </div>
+                ) : (
+                  <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="cf-name" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        Your Name *
+                      </label>
+                      <input
+                        id="cf-name"
+                        name="name"
+                        required
+                        placeholder="e.g. Aarav Mehta"
+                        value={form.name}
+                        onChange={handleChange}
+                        onFocus={() => handleFocus("name")}
+                        disabled={status === "loading"}
+                        className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-brand-cobalt focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="cf-email" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        Email Address *
+                      </label>
+                      <input
+                        id="cf-email"
+                        name="email"
+                        type="email"
+                        required
+                        placeholder="you@company.com"
+                        value={form.email}
+                        onChange={handleChange}
+                        onFocus={() => handleFocus("email")}
+                        disabled={status === "loading"}
+                        className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-brand-cobalt focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="cf-phone" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        Phone / WhatsApp (Optional)
+                      </label>
+                      <input
+                        id="cf-phone"
+                        name="phone"
+                        type="tel"
+                        placeholder="+91 98765 43210"
+                        value={form.phone}
+                        onChange={handleChange}
+                        onFocus={() => handleFocus("phone")}
+                        disabled={status === "loading"}
+                        className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-brand-cobalt focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="cf-service" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        Service Needed *
+                      </label>
+                      <select
+                        id="cf-service"
+                        name="service"
+                        required
+                        value={form.service}
+                        onChange={handleChange}
+                        onFocus={() => handleFocus("service")}
+                        disabled={status === "loading"}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-brand-cobalt focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400"
+                      >
+                        <option value="" disabled>Select a service…</option>
+                        <option>Web &amp; App Development</option>
+                        <option>Mobile App Development</option>
+                        <option>WhatsApp CRM &amp; Business API</option>
+                        <option>AI Solutions</option>
+                        <option>Cloud &amp; Site Migration</option>
+                        <option>SaaS / Custom Software</option>
+                        <option>Other / General Enquiry</option>
+                      </select>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label htmlFor="cf-msg" className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        Project Details *
+                      </label>
+                      <textarea
+                        id="cf-msg"
+                        name="message"
+                        rows={4}
+                        required
+                        placeholder="Share what you're building, target timeline, or goals…"
+                        value={form.message}
+                        onChange={handleChange}
+                        onFocus={() => handleFocus("message")}
+                        disabled={status === "loading"}
+                        className="w-full resize-none rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-brand-cobalt focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400"
+                      />
+                    </div>
+                    {status === "error" && (
+                      <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:col-span-2">
+                        {errorMsg}
+                      </div>
+                    )}
+                    <div className="sm:col-span-2">
+                      <button
+                        type="submit"
+                        disabled={status === "loading"}
+                        className="w-full rounded-xl bg-brand-cobalt py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-brand-royal disabled:cursor-not-allowed disabled:opacity-70"
+                      >
+                        {status === "loading" ? (
+                          <span className="flex items-center justify-center gap-2">
+                            <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                            </svg>
+                            Sending…
+                          </span>
+                        ) : "Send Message →"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </form>
+            </div>
           </div>
         </div>
       </section>
-
     </main>
   );
 }
