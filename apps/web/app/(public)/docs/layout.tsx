@@ -1,12 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import type { ReactNode, JSX } from "react";
-import type { Metadata } from "next";
 import { registry } from "../../../lib/docs/registry";
-
-export const metadata: Metadata = {
-  metadataBase: new URL("https://wbmsg.com"),
-};
 
 export default function DocsLayout({ children }: { children: ReactNode }): JSX.Element {
   return (
@@ -38,15 +33,6 @@ export default function DocsLayout({ children }: { children: ReactNode }): JSX.E
         .dh-logo { display: flex; align-items: center; gap: 8px; text-decoration: none; flex-shrink: 0; }
         .dh-logo-sep { width: 1px; height: 20px; background: var(--bd); }
         .dh-logo-label { font-size: .8rem; font-weight: 600; color: var(--t3); }
-        .dh-search {
-          flex: 1; max-width: 420px;
-          display: flex; align-items: center; gap: 8px;
-          border: 1px solid var(--bd); border-radius: 8px;
-          padding: 7px 12px; font-size: .875rem; color: var(--t3);
-          background: var(--g50); cursor: pointer; transition: border-color .15s;
-        }
-        .dh-search:hover { border-color: var(--g200); }
-        .dh-search svg { flex-shrink: 0; color: var(--t3); }
         .dh-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
         .dh-signin {
           font-size: .8rem; font-weight: 600; color: var(--t2);
@@ -62,17 +48,18 @@ export default function DocsLayout({ children }: { children: ReactNode }): JSX.E
         }
         .dh-cta:hover { background: var(--g7); }
 
-        /* BODY */
+        /* BODY: main first in DOM source order, visual sidebar on left at desktop */
         .dl-body {
-          flex: 1; display: flex;
+          flex: 1; display: grid; grid-template-columns: 240px minmax(0, 1fr);
           max-width: 1320px; width: 100%; margin: 0 auto;
           padding: 0 1.5rem;
         }
 
         /* SIDEBAR */
         .ds {
-          width: 240px; flex-shrink: 0; padding: 2rem 1rem 2rem 0;
-          position: sticky; top: 60px; height: calc(100vh - 60px);
+          grid-column: 1; grid-row: 1;
+          padding: 2rem 1rem 2rem 0;
+          position: sticky; top: 60px; max-height: calc(100vh - 60px);
           overflow-y: auto;
         }
         .ds-section { margin-bottom: 1.5rem; }
@@ -82,25 +69,20 @@ export default function DocsLayout({ children }: { children: ReactNode }): JSX.E
           padding: 0 8px; margin-bottom: .5rem;
         }
         .ds-cat {
-          display: flex; align-items: center; gap: 8px;
+          display: flex; align-items: center; justify-content: space-between; gap: 8px;
           padding: 7px 8px; border-radius: 7px; margin-bottom: 2px;
           font-size: .82rem; font-weight: 600; color: var(--t2);
           text-decoration: none; transition: all .15s;
         }
         .ds-cat:hover { background: var(--g50); color: var(--t1); }
+        .ds-cat-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
         .ds-cat-ic { font-size: .95rem; }
-        .ds-arts { padding-left: 1.6rem; margin-bottom: .5rem; }
-        .ds-art {
-          display: block; padding: 5px 8px; border-radius: 6px;
-          font-size: .8rem; color: var(--t3); text-decoration: none;
-          transition: all .15s; margin-bottom: 1px;
-        }
-        .ds-art:hover { background: var(--g50); color: var(--t1); }
-        .ds-art-active { background: var(--g100); color: var(--g7) !important; font-weight: 600; }
+        .ds-cat-count { font-size: .72rem; font-weight: 500; color: var(--t3); }
 
         /* MAIN */
         .dm {
-          flex: 1; min-width: 0; padding: 2rem 0 2rem 2.5rem;
+          grid-column: 2; grid-row: 1;
+          min-width: 0; padding: 2rem 0 2rem 2.5rem;
           border-left: 1px solid var(--bd);
         }
 
@@ -113,9 +95,9 @@ export default function DocsLayout({ children }: { children: ReactNode }): JSX.E
         .df a:hover { text-decoration: underline; }
 
         @media (max-width: 768px) {
+          .dl-body { grid-template-columns: minmax(0, 1fr); padding: 0 1rem; }
           .ds { display: none; }
-          .dm { padding: 1.5rem 0; border-left: none; }
-          .dl-body { padding: 0 1rem; }
+          .dm { grid-column: 1; grid-row: 1; padding: 1.5rem 0; border-left: none; }
         }
       `}</style>
 
@@ -128,13 +110,6 @@ export default function DocsLayout({ children }: { children: ReactNode }): JSX.E
           <div className="dh-logo-sep" />
           <span className="dh-logo-label">Help Center</span>
 
-          <div className="dh-search">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
-            </svg>
-            Search articles...
-          </div>
-
           <div className="dh-right">
             <Link href="/sign-in" className="dh-signin">Sign In</Link>
             <Link href="/sign-up" className="dh-cta">Start Free →</Link>
@@ -142,40 +117,34 @@ export default function DocsLayout({ children }: { children: ReactNode }): JSX.E
         </div>
       </header>
 
-      {/* Body */}
+      {/* Body (<main> first in DOM source order for crawlers) */}
       <div className="dl-body">
-        {/* Sidebar */}
-        <aside className="ds">
+        <main id="main-content" className="dm">{children}</main>
+
+        <aside className="ds" aria-label="Documentation categories">
           <div className="ds-section">
             <div className="ds-label">Documentation</div>
+            <Link href="/docs" className="ds-cat">
+              <span className="ds-cat-left">
+                <span className="ds-cat-ic" aria-hidden="true">🏠</span>
+                <span>All Categories</span>
+              </span>
+            </Link>
             {registry.map((cat) => (
-              <div key={cat.slug}>
-                <Link href={`/docs/${cat.slug}`} className="ds-cat">
-                  <span className="ds-cat-ic">{cat.icon}</span>
-                  {cat.title}
-                </Link>
-                <div className="ds-arts">
-                  {cat.articles.map((art) => (
-                    <Link
-                      key={art.slug}
-                      href={`/docs/${cat.slug}/${art.slug}`}
-                      className="ds-art"
-                    >
-                      {art.title}
-                    </Link>
-                  ))}
-                </div>
-              </div>
+              <Link key={cat.slug} href={`/docs/${cat.slug}`} className="ds-cat">
+                <span className="ds-cat-left">
+                  <span className="ds-cat-ic" aria-hidden="true">{cat.icon}</span>
+                  <span>{cat.title}</span>
+                </span>
+                <span className="ds-cat-count">{cat.articles.length}</span>
+              </Link>
             ))}
           </div>
         </aside>
-
-        {/* Main content */}
-        <main className="dm">{children}</main>
       </div>
 
       <footer className="df">
-        <p>© 2026 WBMSG · <Link href="/docs">Help Center</Link> · <Link href="/sign-up">Start Free</Link></p>
+        <p>© 2026 WBMSG · <Link href="/docs">Help Center</Link> · <Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link> · <Link href="/contact">Contact</Link> · <Link href="/sign-up">Start Free</Link></p>
       </footer>
     </div>
   );

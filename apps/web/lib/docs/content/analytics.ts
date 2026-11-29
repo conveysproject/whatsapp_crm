@@ -36,6 +36,13 @@ export const analytics: DocCategory = {
             "Feature toggles display the current state of AI Bot (On or Off) and API Access (On or Off).",
           ],
         },
+        {
+          heading: "Daily Health Check Routine",
+          paragraphs: [
+            "Start each shift by confirming the top WhatsApp badge shows green Connected, especially if you updated Meta Business Manager passwords or tokens recently. If an amber badge appears, visit Settings > WhatsApp Account to run Sync or reconnect your number before scheduling outbound campaigns.",
+            "Review your Org Metrics alongside open queue counts so Admins and Managers can balance incoming chat spikes across available support and sales agents right away.",
+          ],
+        },
       ],
     },
     {
@@ -69,6 +76,12 @@ export const analytics: DocCategory = {
             "The Activity Feed is an org-wide event log showing recent actions taken by any team member.",
           ],
         },
+        {
+          heading: "Acting on Response Time Trends",
+          paragraphs: [
+            "Use the Conversation Trend Chart to identify peak inbound hours and staff extra inbox shifts before response times climb. Pairing automated Welcome Messages and Out-of-Office replies with active queue triage keeps Average First Response Time consistently low and improves your Trust Score.",
+          ],
+        },
       ],
     },
     {
@@ -81,6 +94,14 @@ export const analytics: DocCategory = {
             "The My Work section shows each agent their own personal performance stats and the conversations currently assigned to them.",
             "This section is visible to all roles — every agent sees only their own data, not their teammates'.",
             "Use My Work to stay focused on your own queue without being distracted by org-wide numbers.",
+          ],
+        },
+        {
+          heading: "How Agents Use My Work Daily",
+          paragraphs: [
+            "For front-line support executives and sales reps, My Work serves as a clear morning priority checklist. Click straight into conversations assigned to you, follow up on Pending threads waiting for customer confirmation, and resolve finished inquiries so open backlog metrics stay accurate.",
+            "Managers and Agents can also spot bottlenecks early — if your personal open count rises sharply after a broadcast campaign, ask your team lead to redistribute newly assigned chats or set up Inbox Labels for urgent escalations.",
+            "Reviewing personal handle volume alongside reply quality helps teams maintain quick SLA turnaround inside WhatsApp's 24-hour customer service window.",
           ],
         },
       ],
@@ -127,6 +148,10 @@ export const analytics: DocCategory = {
           ],
         },
         {
+          heading: "Weekly Leadership Review Workflow",
+          paragraphs: [
+            "Switch the Date Range selector at the top to compare this week against the prior week across Conversations and Team tabs. Look for agents balancing strong Resolution Rate with low First Response Time, and inspect high-performing campaign templates to standardize your team's best messaging patterns.",
+          ],
           tip: "Use the Date Range selector at the top of the Analytics page to filter all tabs by a specific time period.",
         },
       ],

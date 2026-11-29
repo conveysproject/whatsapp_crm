@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/public/LegalPage";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | WBMSG",
+  title: "Privacy Policy",
   description: "How WBMSG collects, uses and protects personal information.",
   alternates: { canonical: "https://wbmsg.com/privacy" },
 };

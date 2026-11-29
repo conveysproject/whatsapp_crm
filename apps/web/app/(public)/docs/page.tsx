@@ -7,11 +7,11 @@ import { webSiteSchema } from "../../../lib/docs/structured-data";
 const BASE = "https://wbmsg.com";
 
 export const metadata: Metadata = {
-  title: "Help Center — WBMSG",
+  title: "Help Center",
   description: "Learn how to set up and use WBMSG — your WhatsApp CRM. Guides for inbox, contacts, campaigns, automation, analytics, and more.",
   alternates: { canonical: `${BASE}/docs` },
   openGraph: {
-    title: "WBMSG Help Center",
+    title: "Help Center",
     description: "Complete documentation for WBMSG — the WhatsApp-first CRM. Covers inbox, contacts, campaigns, automation, analytics, and more.",
     url: `${BASE}/docs`,
     type: "website",

@@ -89,3 +89,27 @@ export function webSiteSchema() {
     },
   };
 }
+
+export function softwareApplicationSchema() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "WBMSG",
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web, Android, iOS",
+    url: BASE,
+    description:
+      "Zero-markup WhatsApp Business API & CRM platform for teams. Includes shared team inbox, Kanban deal pipelines, broadcast campaigns, visual automation flows, and AI smart replies.",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "INR",
+      description: "500 free monthly messages with capped monthly postpaid billing and 0% Meta markup.",
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "Conveys Information Technology",
+      url: BASE,
+    },
+  };
+}

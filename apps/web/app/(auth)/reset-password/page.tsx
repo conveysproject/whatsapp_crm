@@ -1,6 +1,13 @@
+import type { Metadata } from "next";
 import type { JSX } from "react";
 import Link from "next/link";
 import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
+
+export const metadata: Metadata = {
+  title: "Reset Password",
+  description: "Enter your email verification code and choose a new workspace password.",
+  robots: { index: false, follow: false },
+};
 
 export default async function ResetPasswordPage({
   searchParams,

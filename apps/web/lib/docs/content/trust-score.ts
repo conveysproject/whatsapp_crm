@@ -47,6 +47,13 @@ export const trustScore: DocCategory = {
         {
           note: "Trust Score reflects your account's health with Meta. A low score can affect message delivery rates and may trigger Meta restrictions on your WhatsApp Business Account.",
         },
+        {
+          heading: "Why Trust Score Matters Before Scaling Volume",
+          paragraphs: [
+            "Maintaining an Excellent or Good score protects your WABA quality rating inside Meta Business Manager and prevents temporary messaging tier throttles during major product launches or festive broadcasts.",
+            "Whenever your trend chart dips toward Fair, click directly into the recommendations panel to fix overdue replies, retire low-engagement templates, or remove bounced mobile numbers before sending your next campaign.",
+          ],
+        },
       ],
     },
     {
@@ -77,8 +84,10 @@ export const trustScore: DocCategory = {
           ],
         },
         {
+          heading: "Weekly Health Routine",
           paragraphs: [
             "Your Trust Score is refreshed daily, so improvements you make today will be reflected within 24 hours.",
+            "Make it a weekly habit to review Campaign Logs for failed sends, prune invalid contacts, and monitor conversation resolution times under Analytics > Team. Consistent responsiveness paired with clean segmented audiences keeps both Trust Score and Meta quality ratings solidly green.",
           ],
         },
         {

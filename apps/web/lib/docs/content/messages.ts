@@ -48,6 +48,13 @@ export const messages: DocCategory = {
           ],
         },
         {
+          heading: "Auditing Delivery Failures & Rate Limits",
+          paragraphs: [
+            "When investigating why a specific customer did not receive an update, filter Direction to Outbound and narrow the date picker around your campaign dispatch or workflow trigger timestamp. Status progression follows sending -> sent -> delivered -> read, while failed entries pinpoint delivery issues on Meta's side.",
+            "Common reasons for failed delivery include invalid country code formatting, contacts who blocked your business number, or template variable mismatches. Combining Message Log checks with Messages > Message Gaps gives engineering and support teams complete end-to-end message visibility.",
+          ],
+        },
+        {
           tip: "Use the date filter to audit message delivery during a specific campaign window or investigate a reported delivery issue.",
         },
       ],

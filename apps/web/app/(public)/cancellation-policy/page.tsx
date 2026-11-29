@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/public/LegalPage";
 
 export const metadata: Metadata = {
-  title: "Cancellation Policy | WBMSG",
+  title: "Cancellation Policy",
   description: "How to stop using WBMSG and what happens to billing and data.",
   alternates: { canonical: "https://wbmsg.com/cancellation-policy" },
 };

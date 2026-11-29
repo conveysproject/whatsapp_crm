@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import type { JSX } from "react";
 import Image from "next/image";
 import { PublicNav } from "@/components/public/PublicNav";
 import { OAuthConfirmEmail } from "@/components/auth/OAuthConfirmEmail";
+
+export const metadata: Metadata = {
+  title: "Confirm Email",
+  description: "Complete email verification for your sign-in session.",
+  robots: { index: false, follow: false },
+};
 
 /** Own-auth only: finishing a Google/Facebook sign-in that still needs an email code. */
 export default function ConfirmEmailPage(): JSX.Element {

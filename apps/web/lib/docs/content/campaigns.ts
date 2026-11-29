@@ -36,6 +36,14 @@ export const campaigns: DocCategory = {
             "The Campaigns page organises campaigns into status tabs: All, Draft, Upcoming, Running, Paused, Completed, Aborted, and Archived.",
           ],
         },
+        {
+          heading: "Best Practices Before Launching",
+          paragraphs: [
+            "Unlike bulk email blasts, WhatsApp campaigns directly affect your Meta quality rating and Workspace Trust Score. Sending relevant messages to opted-in audiences keeps read rates high and prevents users from marking your number as spam.",
+            "Always segment contacts using tags, lead statuses, or dynamic contact filters rather than broadcasting identical offers to your entire database. Test formatting and variable placeholders on an internal test group before scheduling larger sends.",
+          ],
+          tip: "Use Template-based campaigns for announcements, festival offers, renewal reminders, and order alerts whenever recipients may not have replied within the past 24 hours.",
+        },
       ],
     },
     {
@@ -59,6 +67,13 @@ export const campaigns: DocCategory = {
           tip: "Use Segments for the most precise audience targeting — you can build complex filter rules per segment.",
           warning:
             "Only contacts with WhatsApp Opt-out set to false will receive messages.",
+        },
+        {
+          heading: "Variable Mapping & Delivery Pacing",
+          paragraphs: [
+            "When mapping variables like first name, city, or order ID in a template campaign, make sure every mapped contact field either contains clean values or defines a safe fallback word such as 'Customer' so no recipient receives awkward spacing.",
+            "Using the Message Interval option spreads outbound dispatches evenly across minutes instead of blasting Meta endpoints all at once. Smoother pacing protects your WABA quality rating and helps live support agents handle incoming customer replies comfortably as they start arriving.",
+          ],
         },
       ],
     },
@@ -86,6 +101,14 @@ export const campaigns: DocCategory = {
             "Any status: View details.",
           ],
         },
+        {
+          heading: "Operational Controls During Live Sends",
+          paragraphs: [
+            "If agents notice an unexpected reply spike or a typo in a running campaign's context, click Pause immediately from the Campaigns list to halt remaining dispatches while keeping already queued receipts intact. From there, inspect the details screen before deciding whether to Resume or Abort.",
+            "Keep Draft and Upcoming queues tidy by updating scheduled announcements before their dispatch timestamp, and Archive older Completed campaigns once your monthly performance reporting is finished so operators see active initiatives immediately.",
+          ],
+          note: "Archiving a campaign hides it from default active operational tabs without deleting historical delivery metrics or CSV logs.",
+        },
       ],
     },
     {
@@ -112,6 +135,13 @@ export const campaigns: DocCategory = {
           heading: "Exporting Logs",
           paragraphs: [
             "Export the full campaign log as a CSV from the campaign details page.",
+          ],
+        },
+        {
+          heading: "Using Logs to Clean Your List & Improve ROI",
+          paragraphs: [
+            "Review Sent versus Delivered and Read conversion ratios after every broadcast. Low delivery rates usually highlight invalid mobile number formats or stale inactive numbers in your CSV upload, whereas high Delivered but low Read rates point to weak template headers.",
+            "Export the campaign log CSV regularly to filter Failed entries and remove unreachable phone numbers from future segments. Note that WhatsApp users who disable read receipts are counted under Delivered rather than Read, so Replied count is often the strongest purchase-intent signal.",
           ],
         },
       ],
