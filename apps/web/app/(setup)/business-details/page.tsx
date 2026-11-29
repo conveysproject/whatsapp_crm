@@ -5,13 +5,10 @@ import { useState, type JSX } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
 import { PublicNav } from "@/components/public/PublicNav";
 import { BusinessFields } from "@/components/auth/BusinessFields";
+import { bricolage, dmSans } from "@/lib/fonts";
 import { validateBusinessScreen, type BusinessValues, type FieldErrors } from "@/lib/auth/signup-steps";
-
-const bricolage = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-br", weight: ["600", "700", "800"] });
-const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm", weight: ["400", "500"] });
 
 
 type FormState = BusinessValues;

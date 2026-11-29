@@ -6,9 +6,10 @@ import SignUpPage from "./sign-up/[[...sign-up]]/page";
 import ForgotPasswordPage from "./forgot-password/page";
 import ResetPasswordPage from "./reset-password/page";
 
-vi.mock("next/font/google", () => ({
-  DM_Sans: () => ({ variable: "dm-var" }),
-  Bricolage_Grotesque: () => ({ variable: "br-var" }),
+vi.mock("next/font/local", () => ({
+  default: (opts: { variable?: string }) => ({
+    variable: opts?.variable === "--font-dm" ? "dm-var" : "br-var",
+  }),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("next/link", () => ({ default: ({ children, href, className }: { children: ReactNode; href: string; className?: string }) => h("a", { href, className }, children) }));

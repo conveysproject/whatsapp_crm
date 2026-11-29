@@ -1,14 +1,11 @@
-import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
 import Link from "next/link";
 import Image from "next/image";
 import type { JSX } from "react";
 import type { Metadata } from "next";
 import PricingSection from "./pricing-section";
 import TawkChat from "./tawk-chat";
+import { bricolage, dmSans } from "@/lib/fonts";
 import { fetchPublicPricing, freeAllowanceLabel } from "@/lib/public-pricing";
-
-const bricolage = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-br", weight: ["500", "600", "700", "800"] });
-const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm", weight: ["400", "500"] });
 
 export const metadata: Metadata = {
   title: "WBMSG — WhatsApp Communication & Marketing Platform",
