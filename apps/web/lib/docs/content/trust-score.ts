@@ -14,6 +14,13 @@ export const trustScore: DocCategory = {
       description: "How WBMSG calculates your WhatsApp account health and what the score means.",
       sections: [
         {
+          image: {
+            src: "/docs/screenshots/trust-score/trust-score.png",
+            alt: "WBMSG Trust Score health gauge",
+            caption: "Trust Score dashboard — overall 0–100 score, breakdown bars, and recommendations",
+          },
+        },
+        {
           paragraphs: [
             "WBMSG calculates a Trust Score between 0 and 100 for your organization's WhatsApp account. The score is displayed as a large circular gauge on the Trust Score page.",
           ],

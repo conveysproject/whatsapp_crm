@@ -87,6 +87,13 @@ export const contacts: DocCategory = {
         "Bring many contacts into WBMSG at once using a CSV file with a guided multi-step import wizard.",
       sections: [
         {
+          image: {
+            src: "/docs/screenshots/contacts/import-contacts.png",
+            alt: "WBMSG CSV contact import wizard",
+            caption: "Guided CSV import wizard — upload, map columns, preview rows, and monitor progress",
+          },
+        },
+        {
           heading: "Starting the Import",
           steps: [
             "Go to Contacts and click the Import button in the top toolbar.",
@@ -118,6 +125,13 @@ export const contacts: DocCategory = {
       description:
         "Use the tag filter on the contacts list, or create saved segments with complex multi-field conditions.",
       sections: [
+        {
+          image: {
+            src: "/docs/screenshots/contacts/segments.png",
+            alt: "WBMSG contact segments builder",
+            caption: "Segments page — build dynamic audience rules with AND/OR conditions",
+          },
+        },
         {
           heading: "Filtering the Contacts List",
           paragraphs: [
@@ -158,6 +172,13 @@ export const contacts: DocCategory = {
       description:
         "Organize contacts into static named collections for targeted outreach and easier management.",
       sections: [
+        {
+          image: {
+            src: "/docs/screenshots/contacts/groups.png",
+            alt: "WBMSG contact groups page",
+            caption: "Contact Groups — organize static collections and toggle active or archived lists",
+          },
+        },
         {
           heading: "What Are Groups?",
           paragraphs: [
