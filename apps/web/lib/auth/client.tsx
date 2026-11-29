@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { JSX, ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { decide, isPublicAuthPath, retryDelayMs } from "./provider-logic";
+import { usePathname } from "next/navigation";
+import { decide, isPublicAuthPath, isPublicMarketingPath, retryDelayMs } from "./provider-logic";
 import type { ProviderState } from "./provider-logic";
 import { shouldRecheckSession } from "./session-expired";
 import { createTokenStore } from "./token-store";
@@ -20,6 +21,7 @@ const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }): JSX.Element {
   const queryClient = useQueryClient();
+  const pathname = usePathname();
   const store = useMemo(
     () =>
       createTokenStore(async () => {
@@ -57,8 +59,16 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
     return { token, retry: d.retry };
   }, [store]);
 
-  // First load; while the token endpoint is unavailable, keep isLoaded=false and retry with backoff.
+  // First load (and client navigation onto non-marketing routes); while the token endpoint is unavailable, keep isLoaded=false and retry with backoff.
   useEffect(() => {
+    if (pathname && isPublicMarketingPath(pathname)) {
+      const publicState: ProviderState = { isLoaded: true, isSignedIn: false, userId: null };
+      stateRef.current = publicState;
+      setState((prev) =>
+        prev.isLoaded && !prev.isSignedIn && prev.userId === null ? prev : publicState,
+      );
+      return;
+    }
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
@@ -72,7 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [refresh]);
+  }, [refresh, pathname]);
 
   // Open tabs notice a revoked session within 60 s (and when the tab regains focus).
   useEffect(() => {

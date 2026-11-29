@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/public/LegalPage";
 
 export const metadata: Metadata = {
-  title: "Contact Us | WBMSG",
+  title: "Contact Us",
   description: "How to reach the WBMSG team for support, billing and legal questions.",
   alternates: { canonical: "https://wbmsg.com/contact" },
 };

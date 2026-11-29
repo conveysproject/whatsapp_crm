@@ -6,10 +6,31 @@ import PricingSection from "./pricing-section";
 import TawkChat from "./tawk-chat";
 import { bricolage, dmSans } from "@/lib/fonts";
 import { fetchPublicPricing, freeAllowanceLabel } from "@/lib/public-pricing";
+import { softwareApplicationSchema } from "@/lib/docs/structured-data";
+
+const BASE = "https://wbmsg.com";
 
 export const metadata: Metadata = {
-  title: "WBMSG — WhatsApp Communication & Marketing Platform",
-  description: "AI-powered WhatsApp communication & marketing platform. Manage contacts, automate campaigns, close deals — all from WhatsApp.",
+  title: {
+    absolute: "WBMSG — WhatsApp Communication & Marketing Platform",
+  },
+  description:
+    "AI-powered WhatsApp communication & marketing platform built on the official Meta Cloud API. Shared team inbox, contacts, broadcast campaigns, automation flows, and Kanban deals with 0% Meta markup.",
+  alternates: { canonical: BASE },
+  openGraph: {
+    title: "WBMSG — WhatsApp Communication & Marketing Platform",
+    description:
+      "AI-powered WhatsApp communication & marketing platform. Manage contacts, automate campaigns, close deals — all from WhatsApp.",
+    url: BASE,
+    type: "website",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "WBMSG — WhatsApp CRM" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "WBMSG — WhatsApp Communication & Marketing Platform",
+    description: "Manage contacts, automate campaigns, and close deals on WhatsApp with 0% Meta markup.",
+    images: ["/og-image.png"],
+  },
 };
 
 const FEATURES = [
@@ -26,6 +47,10 @@ export default async function LandingPage(): Promise<JSX.Element> {
   const freeLabel = freeAllowanceLabel(pricing?.freeAllowance ?? 500);
   return (
     <div className={`${bricolage.variable} ${dmSans.variable} tr`}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareApplicationSchema()) }}
+      />
       <TawkChat />
       <style>{`
         .tr {
@@ -480,13 +505,35 @@ export default async function LandingPage(): Promise<JSX.Element> {
               <p className="ft-made">Made with ❤️ in India</p>
             </div>
             {[
-              {h:"Product",ls:["Features","Pricing","Automation","Analytics","Changelog"]},
-              {h:"Company",ls:["About","Blog","Careers"]},
-            ].map(col => (
+              {
+                h: "Product",
+                ls: [
+                  { label: "Features", href: "/#features" },
+                  { label: "Pricing", href: "/#pricing" },
+                  { label: "Automation", href: "/docs/automation/automation-overview" },
+                  { label: "Analytics", href: "/docs/analytics/dashboard-overview" },
+                  { label: "Help Center", href: "/docs" },
+                ],
+              },
+              {
+                h: "Resources",
+                ls: [
+                  { label: "Getting Started", href: "/docs/getting-started/what-is-wbmsg" },
+                  { label: "Team Inbox Guide", href: "/docs/inbox/inbox-overview" },
+                  { label: "Create Free Account", href: "/sign-up" },
+                ],
+              },
+            ].map((col) => (
               <div key={col.h}>
                 <div className="ft-ch">{col.h}</div>
                 <ul className="ft-ls">
-                  {col.ls.map(l => <li key={l}><a href="#" className="ft-lk">{l}</a></li>)}
+                  {col.ls.map((item) => (
+                    <li key={item.href}>
+                      <Link href={item.href} className="ft-lk">
+                        {item.label}
+                      </Link>
+                    </li>
+                  ))}
                 </ul>
               </div>
             ))}

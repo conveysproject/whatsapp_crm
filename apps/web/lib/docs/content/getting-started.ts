@@ -75,6 +75,13 @@ export const gettingStarted: DocCategory = {
           ],
           tip: "You can start straight away: 500 messages are free every month and no credit card is required.",
         },
+        {
+          heading: "What Happens Next",
+          paragraphs: [
+            "Submitting Business Details initializes your workspace dashboard, default CRM fields, and default Kanban pipeline stages immediately. From there, WBMSG takes you to the three-step onboarding checklist so you can authorize your WhatsApp Business Account, verify your phone number, and invite teammates in under five minutes.",
+            "You can also explore Inbox, Contacts, Templates, and Settings right away while preparing your Meta Business Manager credentials.",
+          ],
+        },
       ],
     },
     {
@@ -107,6 +114,12 @@ export const gettingStarted: DocCategory = {
           warning:
             "Your phone number must be verified in Meta Business Manager before clicking 'Number is ready — continue'. Skipping this step will prevent messages from being sent or received.",
         },
+        {
+          heading: "Migrating an Existing API Number",
+          paragraphs: [
+            "If you already operate an official WhatsApp Business API phone number through another BSP, ensure two-factor authentication PIN restrictions are temporarily lifted in Meta Business Manager before completing Meta Embedded Signup. Your verified display name, quality rating, and Meta-approved templates follow your WABA cleanly during transition.",
+          ],
+        },
       ],
     },
     {
@@ -136,6 +149,12 @@ export const gettingStarted: DocCategory = {
           ],
           tip: "You can change a member's role at any time from Settings > Members.",
         },
+        {
+          heading: "Unlimited Seats & Team Grouping",
+          paragraphs: [
+            "WBMSG does not charge per-agent seat fees — invite your entire support desk, sales executives, and operations managers without upgrading plans. Combine roles with Teams under Settings > Manage Teams so sales reps and support queues stay neatly segmented while managers retain full oversight.",
+          ],
+        },
       ],
     },
     {
@@ -164,6 +183,12 @@ export const gettingStarted: DocCategory = {
             "A 'Skip for now' option is available once your phone number has been provisioned.",
           ],
           note: "You can return to the checklist at any time if you skipped steps — it remains accessible until all three steps are marked complete.",
+        },
+        {
+          heading: "Recommended First Smoke Test",
+          paragraphs: [
+            "Before importing a large contact list or launching campaigns, send one WhatsApp message from a colleague's personal phone to your connected business number, reply inside the WBMSG Inbox, and verify that Settings > WhatsApp Account displays Connected with zero delivery issues in Messages > Message Log.",
+          ],
         },
       ],
     },

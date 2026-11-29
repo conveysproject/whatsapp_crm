@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { decide, isPublicAuthPath, retryDelayMs } from "./provider-logic";
+import { decide, isPublicAuthPath, isPublicMarketingPath, retryDelayMs } from "./provider-logic";
 
 describe("decide", () => {
   const base = { userId: "u1", wasSignedIn: false, wasLoaded: false };
@@ -53,5 +53,16 @@ describe("isPublicAuthPath", () => {
   );
   it.each(["/inbox", "/admin", "/sign-index", "/invitations", "/settings/sign-in"])("%s is not", (p) =>
     expect(isPublicAuthPath(p)).toBe(false),
+  );
+});
+
+describe("isPublicMarketingPath", () => {
+  it.each(["/", "/docs", "/docs/inbox/inbox-overview", "/terms", "/privacy", "/refund-policy", "/cancellation-policy", "/contact"])(
+    "%s skips token auto-polling",
+    (p) => expect(isPublicMarketingPath(p)).toBe(true),
+  );
+  it.each(["/inbox", "/dashboard", "/sign-in", "/sign-up", "/admin", "/c/acme/sign-in"])(
+    "%s preserves normal auth token behavior",
+    (p) => expect(isPublicMarketingPath(p)).toBe(false),
   );
 });

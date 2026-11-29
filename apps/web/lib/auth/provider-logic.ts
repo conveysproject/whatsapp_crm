@@ -23,8 +23,23 @@ const PUBLIC_AUTH_PATHS = [
   /^\/c\/[a-z0-9-]{3,40}\/(sign-in|forgot-password)$/,
 ];
 
+const PUBLIC_MARKETING_PATHS = [
+  /^\/$/,
+  /^\/docs(\/|$)/,
+  /^\/terms$/,
+  /^\/privacy$/,
+  /^\/refund-policy$/,
+  /^\/cancellation-policy$/,
+  /^\/contact$/,
+];
+
 export function isPublicAuthPath(pathname: string): boolean {
   return PUBLIC_AUTH_PATHS.some((re) => re.test(pathname));
+}
+
+/** Public marketing, legal, and docs routes that should not auto-poll `/api/auth/token`. */
+export function isPublicMarketingPath(pathname: string): boolean {
+  return PUBLIC_MARKETING_PATHS.some((re) => re.test(pathname));
 }
 
 /** Backoff while the token endpoint is unavailable: 1s, 2s, 4s ... max 30s. */

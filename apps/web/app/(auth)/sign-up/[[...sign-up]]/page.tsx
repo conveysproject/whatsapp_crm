@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { JSX } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -5,6 +6,14 @@ import { PublicNav } from "@/components/public/PublicNav";
 import { SignUpForm } from "@/components/auth/SignUpForm";
 import { SocialSignInSection } from "@/components/auth/SocialButtons";
 import { bricolage, dmSans } from "@/lib/fonts";
+
+export const metadata: Metadata = {
+  title: "Create Free Account",
+  description:
+    "Start your WhatsApp Business API workspace in minutes with 500 free monthly messages, 0% Meta markup, unlimited agents, and team inbox.",
+  alternates: { canonical: "https://wbmsg.com/sign-up" },
+  robots: { index: true, follow: true },
+};
 
 export default function SignUpPage(): JSX.Element {
   return (

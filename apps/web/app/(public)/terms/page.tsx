@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/public/LegalPage";
 
 export const metadata: Metadata = {
-  title: "Terms and Conditions | WBMSG",
+  title: "Terms and Conditions",
   description: "The terms that govern use of the WBMSG WhatsApp communication and marketing platform.",
   alternates: { canonical: "https://wbmsg.com/terms" },
 };

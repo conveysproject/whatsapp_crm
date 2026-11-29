@@ -2,7 +2,7 @@ import type { ReactNode, JSX } from "react";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://WBMSG.com"),
+  metadataBase: new URL("https://wbmsg.com"),
 };
 
 /**
