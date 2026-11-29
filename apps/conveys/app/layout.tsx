@@ -1,24 +1,31 @@
 import type { ReactNode, JSX } from "react";
 import type { Metadata } from "next";
-import { Poppins } from "next/font/google";
+import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 
-const poppins = Poppins({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800"],
   variable: "--font-conveys",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-mono",
   display: "swap",
 });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://conveys.in"),
   title: {
-    default: "Conveys IT — Web Development, Mobile Apps & AI Solutions",
+    default: "Conveys IT — Web Development, Mobile Apps, WhatsApp CRM & AI Solutions",
     template: "%s | Conveys IT",
   },
   description:
-    "Professional web development, mobile apps, WhatsApp CRM, and AI solutions for businesses worldwide. In-house team, fixed pricing.",
+    "In-house software engineering studio in Mumbai building fast web apps, iOS & Android apps, official WhatsApp CRM automation, and AI solutions at fixed pricing.",
   keywords: [
     "web development agency",
     "website design and development",
@@ -40,9 +47,9 @@ export const metadata: Metadata = {
     googleBot: { index: true, follow: true, "max-snippet": -1, "max-image-preview": "large" },
   },
   openGraph: {
-    title: "Conveys IT — Web Development, Mobile Apps & AI Solutions",
+    title: "Conveys IT — Web Development, Mobile Apps, WhatsApp CRM & AI Solutions",
     description:
-      "Professional web development, mobile apps, WhatsApp CRM, and AI solutions for businesses worldwide. Get a free quote today.",
+      "In-house software engineering studio in Mumbai building fast web apps, mobile apps, WhatsApp CRM automation, and AI solutions. Get a scoped fixed-price quote within 24 hours.",
     url: "https://conveys.in",
     siteName: "Conveys Information Technology",
     locale: "en_US",
@@ -50,12 +57,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Conveys IT — Web Development, Mobile Apps & AI Solutions",
+    title: "Conveys IT — Web Development, Mobile Apps, WhatsApp CRM & AI Solutions",
     description:
-      "Professional web development, mobile apps, WhatsApp CRM, and AI solutions for businesses worldwide.",
-  },
-  alternates: {
-    canonical: "https://conveys.in",
+      "In-house web development, mobile apps, WhatsApp CRM, and AI solutions for businesses across India and worldwide.",
   },
   verification: {
     other: {
@@ -84,8 +88,11 @@ const jsonLd = {
       "@type": "Organization",
       "@id": "https://conveys.in/#organization",
       name: "Conveys Information Technology",
+      alternateName: ["Conveys", "Conveys IT"],
       url: "https://conveys.in",
       logo: "https://conveys.in/conveys-logo.png",
+      image: "https://conveys.in/images/hero-showcase.jpg",
+      foundingDate: "2022",
       email: "info@conveys.in",
       telephone: "+919907072035",
       address: {
@@ -96,10 +103,18 @@ const jsonLd = {
         postalCode: "421202",
         addressCountry: "IN",
       },
+      contactPoint: {
+        "@type": "ContactPoint",
+        telephone: "+919907072035",
+        contactType: "sales",
+        email: "info@conveys.in",
+        areaServed: "Worldwide",
+        availableLanguage: ["English", "Hindi"],
+      },
       areaServed: { "@type": "AdministrativeArea", name: "Worldwide" },
       description:
         "Custom software development company. We build web applications, mobile apps, WhatsApp CRM solutions, AI-powered tools, and SaaS products for SMBs and startups globally.",
-      sameAs: [],
+      sameAs: ["https://wbmsg.com"],
     },
     {
       "@type": "WebSite",
@@ -107,81 +122,71 @@ const jsonLd = {
       url: "https://conveys.in",
       name: "Conveys Information Technology",
       publisher: { "@id": "https://conveys.in/#organization" },
-      potentialAction: {
-        "@type": "SearchAction",
-        target: { "@type": "EntryPoint", urlTemplate: "https://conveys.in/?q={search_term_string}" },
-        "query-input": "required name=search_term_string",
-      },
     },
   ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }): JSX.Element {
   return (
-    <html lang="en">
+    <html lang="en" className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}>
       <head>
-        <link rel="alternate" hrefLang="en" href="https://conveys.in" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body
-        id="top"
-        className={`${poppins.variable} bg-white font-sans text-slate-900`}
-        style={{ fontFamily: "var(--font-conveys), system-ui, sans-serif" }}
-      >
+      <body id="top" className="min-h-screen bg-white font-sans text-slate-900">
         {children}
 
-      {/* Tawk.to Live Chat */}
-      <Script id="tawk-to" strategy="afterInteractive">
-        {`
-          window.Tawk_API = window.Tawk_API || {};
-          if (!window.__tawkLoaded) {
-            window.__tawkLoaded = true;
-            window.Tawk_LoadStart = new Date();
-            (function () {
-              var s1 = document.createElement("script"), s0 = document.getElementsByTagName("script")[0];
-              s1.async = true;
-              s1.src = "https://embed.tawk.to/6a8d9f787f08c0344498a708/1k0sjdsk2";
-              s1.charset = "UTF-8";
-              s1.setAttribute("crossorigin", "*");
-              s0.parentNode.insertBefore(s1, s0);
-            })();
-          }
-        `}
-      </Script>
-
-      {/* Google Analytics 4 */}
-      <Script
-        src="https://www.googletagmanager.com/gtag/js?id=G-4Q09E6BQC1"
-        strategy="afterInteractive"
-      />
-      <Script id="gtag-init" strategy="afterInteractive">
-        {`
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){dataLayer.push(arguments);}
-          gtag('js', new Date());
-          gtag('config', 'G-4Q09E6BQC1', {
-            send_page_view: true,
-            allow_google_signals: true,
-            allow_ad_personalization_signals: false
-          });
-        `}
-      </Script>
-
-      {/* Microsoft Clarity — sign up free at clarity.microsoft.com, add NEXT_PUBLIC_CLARITY_ID to Vercel env vars */}
-      {process.env.NEXT_PUBLIC_CLARITY_ID && (
-        <Script id="clarity-init" strategy="afterInteractive">
+        {/* Tawk.to Live Chat */}
+        <Script id="tawk-to" strategy="afterInteractive">
           {`
-            (function(c,l,a,r,i,t,y){
-              c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-              t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-              y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-            })(window,document,"clarity","script","${process.env.NEXT_PUBLIC_CLARITY_ID}");
+            window.Tawk_API = window.Tawk_API || {};
+            if (!window.__tawkLoaded) {
+              window.__tawkLoaded = true;
+              window.Tawk_LoadStart = new Date();
+              (function () {
+                var s1 = document.createElement("script"), s0 = document.getElementsByTagName("script")[0];
+                s1.async = true;
+                s1.src = "https://embed.tawk.to/6a8d9f787f08c0344498a708/1k0sjdsk2";
+                s1.charset = "UTF-8";
+                s1.setAttribute("crossorigin", "*");
+                s0.parentNode.insertBefore(s1, s0);
+              })();
+            }
           `}
         </Script>
-      )}
+
+        {/* Google Analytics 4 */}
+        <Script
+          src="https://www.googletagmanager.com/gtag/js?id=G-4Q09E6BQC1"
+          strategy="afterInteractive"
+        />
+        <Script id="gtag-init" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', 'G-4Q09E6BQC1', {
+              send_page_view: true,
+              allow_google_signals: true,
+              allow_ad_personalization_signals: false
+            });
+          `}
+        </Script>
+
+        {/* Microsoft Clarity — sign up free at clarity.microsoft.com, add NEXT_PUBLIC_CLARITY_ID to Vercel env vars */}
+        {process.env.NEXT_PUBLIC_CLARITY_ID && (
+          <Script id="clarity-init" strategy="afterInteractive">
+            {`
+              (function(c,l,a,r,i,t,y){
+                c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+                t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+                y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+              })(window,document,"clarity","script","${process.env.NEXT_PUBLIC_CLARITY_ID}");
+            `}
+          </Script>
+        )}
       </body>
     </html>
   );
