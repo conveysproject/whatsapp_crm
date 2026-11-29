@@ -33,6 +33,14 @@ export const automation: DocCategory = {
             "All automation tools are found under the Flows section in the sidebar.",
           ],
         },
+        {
+          heading: "Choosing the Right Layer",
+          paragraphs: [
+            "Start with Basic Automation first so new prospects always receive an instant acknowledgement and out-of-hours expectation even before custom bots go live. Next, layer Auto-Replies for predictable FAQ queries such as pricing, catalog requests, and office addresses.",
+            "Move to Visual Flow Builder when you need branching lead qualification, CRM field updates, team assignments, or outbound webhook calls. Enable AI Intent Matching once your Auto-Replies and Flows are clearly defined so natural free-text questions route seamlessly to the best automation.",
+          ],
+          tip: "When an automated flow is actively replying to a customer, WBMSG displays an amber banner inside the inbox message thread so human agents know not to interrupt mid-step.",
+        },
       ],
     },
     {
@@ -103,6 +111,13 @@ export const automation: DocCategory = {
           ],
           tip: "Use Auto-Replies for common FAQs — for example, keywords like 'price', 'hours', or 'location'.",
         },
+        {
+          heading: "Keyword Strategy & Maintenance",
+          paragraphs: [
+            "Group common synonyms and natural phrasing inside each rule so customers typing 'pricing', 'plans', 'cost', or 'rate' receive the right overview right away. You can attach a PDF brochure, product catalog image, or price card alongside your reply text.",
+            "Review Inbox threads weekly for recurring customer questions that still require manual typing. Turning the top 5 repetitive inquiries into clear Auto-Replies takes minutes, cuts average First Response Time, and keeps support queues focused on high-intent buyers.",
+          ],
+        },
       ],
     },
     {
@@ -147,6 +162,13 @@ export const automation: DocCategory = {
             "The flows list shows: Name, Trigger type, Run count, and Active/Inactive status.",
           ],
         },
+        {
+          heading: "Practical Workflow Patterns",
+          paragraphs: [
+            "A reliable lead qualification flow starts with a New Conversation or Button Reply trigger, sends quick qualification prompts, updates the contact's lead status or adds a tag, evaluates answers using Condition nodes, and finishes with an Assign Agent action node for warm human follow-up.",
+            "Always monitor your Run count column after activating a new workflow and test edge cases with your own phone number first to ensure every branch terminates cleanly without sending repeated prompts.",
+          ],
+        },
       ],
     },
     {
@@ -172,6 +194,13 @@ export const automation: DocCategory = {
             "Pricing is charged per successful intent match. The current rate is shown in the UI.",
           ],
           note: "AI Intent Matching works best when you have descriptive auto-replies and flows already configured.",
+        },
+        {
+          heading: "Preparing Clear Intents for Accurate Routing",
+          paragraphs: [
+            "Because AI Intent Matching selects from your configured Auto-Replies and Flows based on semantic meaning, give each rule a clear name and focused scope instead of bundling unrelated topics together.",
+            "If a customer asks something conversational like 'Do you deliver orders to Pune on Sundays?' rather than typing an exact keyword, AI Intent Matching understands the request and triggers your delivery FAQ or booking workflow without requiring brittle keyword permutations.",
+          ],
         },
       ],
     },

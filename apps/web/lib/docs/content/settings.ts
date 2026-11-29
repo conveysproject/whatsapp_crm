@@ -79,6 +79,10 @@ export const settings: DocCategory = {
           ],
         },
         {
+          heading: "Applying Least-Privilege Access Safely",
+          paragraphs: [
+            "To prevent accidental list exports or unintended bulk deletes by junior staff, review the `contacts_export` and `contacts_delete` toggles inside your Agent role before onboarding larger support shifts. Managers generally hold Campaign and Deal editing privileges, while Viewers serve audits, leadership, or external QA observers without modifying live customer threads.",
+          ],
           note: "Super Admin and Admin have all permissions and cannot be restricted.",
         },
       ],
@@ -97,6 +101,11 @@ export const settings: DocCategory = {
           ],
         },
         {
+          heading: "When to Sync or Audit Connection Status",
+          paragraphs: [
+            "Whenever you update your display name, business verification status, or phone tier inside Meta Business Manager, run Sync here so WBMSG pulls the refreshed metadata without waiting for scheduled polling.",
+            "Monitoring your Meta Quality Rating alongside Settings > WhatsApp Account helps teams catch green-to-yellow dips early before outbound messaging limits tighten, giving you time to adjust campaign pacing and opt-out filtering immediately.",
+          ],
           warning: "Disconnecting your WhatsApp account will stop all message sending and receiving immediately.",
         },
       ],
@@ -131,6 +140,12 @@ export const settings: DocCategory = {
             "You can Create, Edit, Delete, Reorder, Enable, or Disable rules. Rules are evaluated in priority order — the order you set matters.",
           ],
         },
+        {
+          heading: "Priority Ordering Tips",
+          paragraphs: [
+            "Place specific high-priority rules (such as VIP tag routing or city-specific account managers) at the top of your priority list and catch-all fallback team assignments at the bottom so broad defaults never intercept specialist accounts first.",
+          ],
+        },
       ],
     },
     {
@@ -147,6 +162,11 @@ export const settings: DocCategory = {
           ],
         },
         {
+          heading: "Keeping Label Taxonomies Clean",
+          paragraphs: [
+            "Define distinct color conventions across Contact Labels (e.g. 'Wholesale Buyer', 'Annual Subscriber', 'Mumbai Region') and Inbox Labels (e.g. 'Urgent', 'Refund Requested', 'Escalated') so agents immediately tell customer attributes apart from live ticket severity.",
+            "Review usage counts periodically to merge duplicate tags before segment lists fragment.",
+          ],
           tip: "Use Inbox Labels to route and prioritize conversation queues — for example, labels like 'Urgent' or 'VIP' help agents know which conversations to handle first.",
         },
       ],
@@ -173,9 +193,8 @@ export const settings: DocCategory = {
           heading: "Using Canned Responses in the Inbox",
           paragraphs: [
             "In the inbox compose box, type / to open the canned response picker. Start typing the shortcut to filter the list, then select a response to insert it.",
+            "Check Last Used dates quarterly to update outdated pricing sheets or holiday hours and retire stale shortcuts that agents rarely select.",
           ],
-        },
-        {
           tip: "Keep shortcuts short and memorable — agents rely on them under time pressure.",
         },
       ],
@@ -201,6 +220,13 @@ export const settings: DocCategory = {
             "Uploaded assets appear in the Media Asset Picker whenever you are composing a message or building a template.",
           ],
         },
+        {
+          heading: "Centralized Brand Assets for Fast Teams",
+          paragraphs: [
+            "Storing approved PDF catalogs, onboarding guides, GST invoices, and product images once in Media Library prevents agents from sending mismatched screenshots from local desktops and accelerates template creation across campaigns.",
+            "Remove obsolete seasonal flyers cleanly, though verify first whether active Auto-Replies or Canned Responses reference an asset URL before deleting it permanently.",
+          ],
+        },
       ],
     },
     {
@@ -214,6 +240,14 @@ export const settings: DocCategory = {
             "Toggle sound notifications on or off.",
             "Choose which events trigger alerts: new inbox message, assigned conversation, campaign completed, flow triggered, and others.",
             "Set your desktop notification preferences to control whether browser notifications are shown.",
+          ],
+        },
+        {
+          heading: "Balancing Focus With SLA Speed",
+          paragraphs: [
+            "Support agents handling live WhatsApp queues typically keep Sound and Browser Desktop Notifications active for 'Assigned Conversation' and 'New Inbox Message' so incoming buyers receive instant first replies even when switching browser tabs.",
+            "Managers overseeing scheduled campaigns can subscribe selectively to 'Campaign Completed' and mute routine flow triggers to avoid unnecessary distraction while still getting alerted the moment large dispatches finish.",
+            "Make sure your operating system and browser allow notifications for wbmsg.com so background desktop alerts appear promptly during active support hours.",
           ],
         },
       ],
@@ -241,6 +275,7 @@ export const settings: DocCategory = {
           heading: "Managing Webhooks",
           paragraphs: [
             "Edit or delete existing webhooks from the list. Each webhook can be individually enabled or disabled without deleting it.",
+            "Always configure a secret signing token in production so your receiving backend verifies authenticity before writing CRM events such as Deal Won into accounting, ERP, or shipping software.",
           ],
         },
       ],
@@ -257,6 +292,12 @@ export const settings: DocCategory = {
             "API Credentials — create, edit, rotate, and revoke the Auth ID and Auth Token used by the WBMSG API. The token is shown only once, when a credential is created or rotated. Requires API access on your plan.",
             "Webhook Retry Count — how many times WBMSG retries a failed webhook delivery.",
             "Rate Limiting Configuration — control how many API requests are allowed per time window.",
+          ],
+        },
+        {
+          heading: "Security & Credential Hygiene",
+          paragraphs: [
+            "Store newly generated Auth Tokens inside server-side secret managers or environment variables right after rotation, never inside frontend client bundles. Whenever an integration engineer leaves or suspects exposure, issue a rotated credential and revoke the older key immediately.",
           ],
         },
       ],
@@ -286,9 +327,8 @@ export const settings: DocCategory = {
           paragraphs: [
             "An available plans table shows what each tier includes, with upgrade buttons next to plans above your current tier.",
             "The transaction history table shows each transaction's Date, Amount, Currency, Status, and Payment Gateway.",
+            "Note that Meta bills official conversation fees (Marketing, Utility, Authentication) directly to your connected Meta Business Manager payment method with zero WBMSG markup.",
           ],
-        },
-        {
           note: "Pricing is shown in INR or USD depending on your account's currency setting.",
         },
       ],
@@ -308,6 +348,11 @@ export const settings: DocCategory = {
           ],
         },
         {
+          heading: "Tailoring Workspace Identity",
+          paragraphs: [
+            "Setting a familiar company logo, high-contrast brand accent palette, and clean readable typography ensures every internal operator feels at home immediately after login without impacting external WhatsApp customer experiences.",
+            "Teams operating multiple divisions or managing custom client portals can preview logo scaling, contrast legibility across sidebar accents, and favicon appearance in real time before clicking save, keeping every workspace visually consistent and unmistakable for support agents.",
+          ],
           tip: "Branding settings affect how your workspace appears to your team members.",
         },
       ],
@@ -333,6 +378,10 @@ export const settings: DocCategory = {
           ],
         },
         {
+          heading: "Prompt & Temperature Guidelines",
+          paragraphs: [
+            "Include clear company tone, refund disclaimers, support hours, and strict instructions never to invent unconfirmed prices inside your System Prompt, and keep Temperature around 0.2–0.4 for consistent factual Smart Replies.",
+          ],
           note: "The AI uses a contact's past conversation summary when available to reduce token usage and response latency.",
         },
       ],
@@ -347,6 +396,13 @@ export const settings: DocCategory = {
             "Go to Settings > Account Details to view your organization's account information.",
             "All fields on this page are read-only.",
             "Fields shown: Organization Name, Plan Tier, Created Date, WABA ID, WhatsApp Business Account ID, Organization Status, and Trial End Date (if your account is currently on a trial).",
+          ],
+        },
+        {
+          heading: "Using Account IDs During Support Escalations",
+          paragraphs: [
+            "Because Account Details displays your verified WABA ID and Organization Status in one read-only view, copy those exact identifiers whenever opening Meta Business support tickets or contacting WBMSG support regarding webhook sync, display-name approvals, or template category reviews.",
+            "Administrators should also confirm Trial End Date or workspace status alongside Connected WhatsApp account details before scheduling multi-day automated drips or migrating high-volume broadcast lists into production campaigns.",
           ],
         },
       ],

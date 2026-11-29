@@ -89,3 +89,54 @@ export function webSiteSchema() {
     },
   };
 }
+
+export function softwareApplicationSchema() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "WBMSG",
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web, Android, iOS",
+    url: BASE,
+    description:
+      "Zero-markup WhatsApp Business API & CRM platform for teams. Includes shared team inbox, Kanban deal pipelines, broadcast campaigns, visual automation flows, and AI smart replies.",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "INR",
+      description: "Free monthly message allowance with capped monthly postpaid billing and 0% Meta message markup.",
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "Conveys Information Technology",
+      url: BASE,
+    },
+  };
+}
+
+export function faqSchema(items: Array<{ q: string; a: string }>) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.a,
+      },
+    })),
+  };
+}
+
+export function compareBreadcrumbSchema(label: string, url: string) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: BASE },
+      { "@type": "ListItem", position: 2, name: "Compare", item: `${BASE}/compare` },
+      { "@type": "ListItem", position: 3, name: label, item: url },
+    ],
+  };
+}

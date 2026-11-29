@@ -219,6 +219,7 @@ export const contacts: DocCategory = {
           heading: "Exporting Contacts",
           paragraphs: [
             "The Export button in the top toolbar (not in the bulk action bar) lets you download your contacts as a file. This exports based on the current search or filter — use the search and tag filter first to narrow the list before exporting.",
+            "Before running a large bulk delete or re-tagging operation across hundreds of records, filter your contacts first, review the selected count in the floating action bar, and export a quick backup CSV so customer history is never lost accidentally.",
           ],
         },
       ],
@@ -324,6 +325,13 @@ export const contacts: DocCategory = {
           paragraphs: [
             "Go to Settings > Contact Settings > Lead Statuses tab. Create new statuses by entering a name and choosing a color. Edit or delete existing statuses from the same screen.",
             "Lead status is available as a filter condition in Segments, and contacts can be filtered by status on the Contacts list.",
+          ],
+        },
+        {
+          heading: "Coordinating Lead Statuses With Automation & Deals",
+          paragraphs: [
+            "Unlike multi-stage Deal cards that track monetary value and negotiation milestones, Lead Status offers a lightweight single-field funnel marker directly on each Contact profile. Use Visual Flow Builder trigger 'Lead Status Changed' to fire automated follow-up WhatsApp messages or assign an account manager automatically whenever a rep qualifies a lead.",
+            "Keep status names clean and mutually understood across sales and support teams — five clear statuses usually outperform twenty overlapping labels.",
           ],
         },
       ],

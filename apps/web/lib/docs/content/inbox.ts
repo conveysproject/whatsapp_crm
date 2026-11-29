@@ -29,9 +29,11 @@ export const inbox: DocCategory = {
           },
         },
         {
+          heading: "Real-Time Collaboration Without Collision",
           paragraphs: [
             "The inbox updates in real time via Socket.io — new messages appear instantly without a page refresh.",
             "When an automation is responding on behalf of your team, an amber banner with a spinner appears at the top of the message thread to indicate the bot is active.",
+            "Because WBMSG supports unlimited agent seats on every workspace, sales and support staff can work side by side in the same WhatsApp number queue. Combine live conversation assignments, status queues (Open, Pending, Resolved), and Inbox Labels so multiple reps never duplicate replies to the same customer.",
           ],
         },
       ],
@@ -47,6 +49,13 @@ export const inbox: DocCategory = {
             "The left panel shows all conversations for your workspace. Each row displays the contact avatar, contact name, last message preview, timestamp, and an unread message badge.",
             "You can search conversations by contact name using the search bar at the top of the list.",
             "The list is real-time — new messages push conversations to the top as they arrive.",
+          ],
+        },
+        {
+          heading: "Navigating High-Volume Queues",
+          paragraphs: [
+            "During peak support windows or immediately after sending a broadcast campaign, unread badges and chronological reordering ensure active incoming customer replies never drop off-screen. Filter threads by conversation status or Inbox Labels above the list to prioritize urgent buyers or billing escalations ahead of general inquiries.",
+            "Once an agent opens an unread thread and replies, the unread indicator clears cleanly across the queue so teammates can see which customers have already been assisted.",
           ],
         },
       ],
@@ -67,6 +76,13 @@ export const inbox: DocCategory = {
             "Resolved (gray) — closed or completed conversation",
           ],
         },
+        {
+          heading: "SLA Discipline & Automation Triggers",
+          paragraphs: [
+            "Marking completed issues as Resolved keeps your Open queue crisp and directly powers Analytics Resolution Rate reporting across your support team. Use Pending whenever you have requested additional documents, order numbers, or confirmation from the customer and do not want unresolved threads cluttering active work.",
+            "You can also attach Visual Flow Builder workflows to the 'Conversation Resolved' trigger to send an automated CSAT feedback request or log post-support updates automatically. If a resolved customer replies again later, the thread surfaces promptly in Open so agents catch the follow-up right away.",
+          ],
+        },
       ],
     },
     {
@@ -83,6 +99,11 @@ export const inbox: DocCategory = {
           ],
         },
         {
+          heading: "Manual Handoff vs Automated Routing",
+          paragraphs: [
+            "In addition to manual handoffs from the conversation header, workspaces can automate assignments in two ways: configure condition-based Assignment Rules under Settings > Contact Settings, or use the Assign Agent action node inside Visual Flow Builder once automated pre-qualification finishes.",
+            "Every assigned conversation also surfaces directly in that agent's personal My Work queue so nothing falls through shift changes.",
+          ],
           tip: "Assigned agents receive an in-app notification when a conversation is assigned to them.",
         },
       ],
@@ -115,6 +136,12 @@ export const inbox: DocCategory = {
             "Manage all labels (create, rename, delete) in Settings > Labels",
           ],
         },
+        {
+          heading: "Inbox Labels vs Contact Labels",
+          paragraphs: [
+            "Remember that Inbox Labels categorize specific conversation threads inside your live queue, whereas Contact Labels tag the underlying customer record persistently for Broadcast Campaign targeting and CRM segment filters.",
+          ],
+        },
       ],
     },
     {
@@ -136,6 +163,12 @@ export const inbox: DocCategory = {
             "Interactive messages — use the Interactive Message Picker to send button messages, quick replies, or list messages",
             "Media Library — use the Media Asset Picker to select a previously uploaded file",
             "Canned responses — type / (slash) in the compose box to open the canned response shortcut menu, search, and insert",
+          ],
+        },
+        {
+          heading: "Respecting the 24-Hour Customer Service Window",
+          paragraphs: [
+            "Inside 24 hours of the customer's most recent inbound message, agents can send free-form text, media, canned replies, and interactive button messages freely — and support replies are never counted toward WBMSG monthly message usage. Outside 24 hours, select an approved Meta template from the Template Picker to re-open the chat cleanly.",
           ],
         },
       ],
@@ -164,6 +197,8 @@ export const inbox: DocCategory = {
           heading: "Managing Canned Responses",
           paragraphs: [
             "Create and manage canned responses in Settings > Canned Responses.",
+            "Canned shortcuts excel for recurring troubleshooting steps, pricing explanations, GST invoice instructions, payment links, and store timings — shaving minutes off First Response Time while ensuring every agent shares consistent policy wording.",
+            "Attach product catalogs or troubleshooting diagrams alongside shortcuts where helpful, and train new teammates during onboarding on your 5–10 core / slash commands so live chat consistency stays high from day one.",
           ],
         },
       ],
@@ -181,6 +216,13 @@ export const inbox: DocCategory = {
           ],
           warning:
             "Always review AI suggestions before sending — AI can make mistakes. Never send a smart reply without confirming it is accurate.",
+        },
+        {
+          heading: "Keeping Your AI Suggestions Accurate",
+          paragraphs: [
+            "Admins control tone, policy boundaries, and creativity under Settings > AI using the System Prompt and Temperature slider. Writing concise product rules and refund policies in your System Prompt ensures drafted replies match your exact business commitments.",
+            "When a contact already has a saved conversation summary, WBMSG reads the latest 6 messages for low-latency suggestions, keeping human agents firmly in control before anything reaches WhatsApp.",
+          ],
         },
       ],
     },
@@ -213,6 +255,13 @@ export const inbox: DocCategory = {
             "Click the link to the full contact profile to edit all contact details",
           ],
         },
+        {
+          heading: "Why Agents Keep the Contact Panel Open",
+          paragraphs: [
+            "Having full CRM fields, group memberships, lead status, and deal creation tools pinned beside the active thread saves agents from switching tabs mid-chat — making it effortless to turn live product inquiries into qualified Kanban deals.",
+            "Agents can also review assigned ownership, verify custom order fields before promising delivery dates, and jump straight into the full contact timeline when deeper historical context is needed for complex renewals or support escalations.",
+          ],
+        },
       ],
     },
     {
@@ -232,6 +281,7 @@ export const inbox: DocCategory = {
           heading: "Sending Media",
           paragraphs: [
             "Use the attachment menu in the compose form to send images, video, documents, or audio files to customers.",
+            "Store frequently shared PDFs, brochures, onboarding decks, and product images in Settings > Media Library so agents can pick pre-uploaded files immediately instead of uploading copies every time.",
           ],
           note: "Sending voice notes via the WhatsApp Business API is not supported by Meta. Only regular audio file attachments can be sent, and they will not appear as native voice notes on the customer's device.",
         },

@@ -24,11 +24,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const art = cat?.articles.find((a) => a.slug === slug);
   if (!art) return {};
   return {
-    title: `${art.title} — WBMSG Help Center`,
+    title: `${art.title} — ${cat?.title ?? "Help Center"}`,
     description: art.description,
     alternates: { canonical: `${BASE}/docs/${category}/${slug}` },
     openGraph: {
-      title: `${art.title} — WBMSG Help Center`,
+      title: `${art.title} — ${cat?.title ?? "Help Center"}`,
       description: art.description,
       url: `${BASE}/docs/${category}/${slug}`,
       type: "article",
@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     },
     twitter: {
       card: "summary_large_image",
-      title: `${art.title} — WBMSG Help Center`,
+      title: `${art.title} — ${cat?.title ?? "Help Center"}`,
       description: art.description,
       images: ["/og-image.png"],
     },
@@ -144,20 +144,35 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
         .dap-nav-right { text-align: right; }
         .dap-nav-spacer { flex: 1; }
 
-        .dap-feedback {
-          margin-top: 2.5rem; padding: 1.25rem; background: var(--g50);
-          border: 1px solid var(--bd); border-radius: 10px; text-align: center;
+        .dap-related {
+          margin-top: 2.5rem; padding: 1.4rem; background: var(--g50);
+          border: 1px solid var(--bd); border-radius: 12px;
         }
-        .dap-feedback-q { font-size: .85rem; font-weight: 600; color: var(--t2); margin-bottom: .75rem; }
-        .dap-feedback-btns { display: flex; justify-content: center; gap: .75rem; }
-        .dap-feedback-btn {
-          display: inline-flex; align-items: center; gap: 5px;
-          font-size: .8rem; font-weight: 600; padding: 7px 16px;
-          border: 1px solid var(--bd); border-radius: 7px;
-          background: #fff; color: var(--t2); cursor: pointer;
-          transition: all .15s;
+        .dap-related-h { font-size: .85rem; font-weight: 700; color: var(--t1); margin-bottom: .75rem; }
+        .dap-related-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .5rem; }
+        .dap-related-link {
+          display: block; padding: .6rem .75rem; border-radius: 8px; background: #fff;
+          border: 1px solid var(--bd); font-size: .8rem; font-weight: 600; color: var(--t2);
+          text-decoration: none; transition: border-color .15s, color .15s;
         }
-        .dap-feedback-btn:hover { border-color: var(--g200); color: var(--t1); }
+        .dap-related-link:hover { border-color: var(--g); color: var(--g7); }
+
+        .dap-cta {
+          margin-top: 2rem; padding: 1.25rem 1.4rem; background: #061B14;
+          border-radius: 12px; color: #fff; display: flex; flex-wrap: wrap;
+          align-items: center; justify-content: space-between; gap: 1rem;
+        }
+        .dap-cta-t { font-size: .92rem; font-weight: 700; color: #fff; }
+        .dap-cta-s { font-size: .78rem; color: rgba(255,255,255,.72); margin-top: 2px; }
+        .dap-cta-acts { display: flex; gap: .6rem; flex-wrap: wrap; }
+        .dap-cta-btn {
+          display: inline-block; padding: 8px 15px; border-radius: 8px;
+          background: #0BBF77; color: #042116; font-size: .8rem; font-weight: 700; text-decoration: none;
+        }
+        .dap-cta-link {
+          display: inline-block; padding: 8px 14px; border-radius: 8px;
+          border: 1px solid rgba(52,211,153,.35); color: #34D399; font-size: .8rem; font-weight: 600; text-decoration: none;
+        }
       `}</style>
 
       {/* Breadcrumb */}
@@ -261,12 +276,35 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
           )}
         </div>
 
-        {/* Feedback */}
-        <div className="dap-feedback">
-          <p className="dap-feedback-q">Was this article helpful?</p>
-          <div className="dap-feedback-btns">
-            <button className="dap-feedback-btn">👍 Yes, helpful</button>
-            <button className="dap-feedback-btn">👎 Needs improvement</button>
+        {/* Related guides in same category */}
+        {cat.articles.length > 1 && (
+          <section className="dap-related" aria-label={`More in ${cat.title}`}>
+            <h2 className="dap-related-h">More Guides in {cat.title}</h2>
+            <div className="dap-related-grid">
+              {cat.articles
+                .filter((sibling) => sibling.slug !== art.slug)
+                .map((sibling) => (
+                  <Link
+                    key={sibling.slug}
+                    href={`/docs/${cat.slug}/${sibling.slug}`}
+                    className="dap-related-link"
+                  >
+                    {sibling.title} →
+                  </Link>
+                ))}
+            </div>
+          </section>
+        )}
+
+        {/* Helpful CTA */}
+        <div className="dap-cta">
+          <div>
+            <div className="dap-cta-t">Ready to try {cat.title} on your own WhatsApp number?</div>
+            <div className="dap-cta-s">500 free monthly messages, 0% Meta markup, unlimited team seats.</div>
+          </div>
+          <div className="dap-cta-acts">
+            <Link href="/sign-up" className="dap-cta-btn">Start Free →</Link>
+            <Link href="/contact" className="dap-cta-link">Contact Support</Link>
           </div>
         </div>
       </div>

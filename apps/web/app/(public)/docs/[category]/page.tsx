@@ -20,11 +20,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const cat = registry.find((c) => c.slug === category);
   if (!cat) return {};
   return {
-    title: `${cat.title} — WBMSG Help Center`,
+    title: `${cat.title} — Help Center`,
     description: cat.description,
     alternates: { canonical: `${BASE}/docs/${cat.slug}` },
     openGraph: {
-      title: `${cat.title} — WBMSG Help Center`,
+      title: `${cat.title} — Help Center`,
       description: cat.description,
       url: `${BASE}/docs/${cat.slug}`,
       type: "website",

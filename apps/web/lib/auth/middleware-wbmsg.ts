@@ -12,6 +12,7 @@ const PUBLIC: RegExp[] = [
   /^\/sign-up(\/.*)?$/,
   /^\/forgot-password$/,
   /^\/reset-password$/,
+  /^\/compare(\/.*)?$/,
   /^\/docs(\/.*)?$/,
   /^\/terms$/,
   /^\/privacy$/,

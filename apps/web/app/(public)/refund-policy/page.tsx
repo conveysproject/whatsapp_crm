@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/public/LegalPage";
 
 export const metadata: Metadata = {
-  title: "Refund Policy | WBMSG",
+  title: "Refund Policy",
   description: "When and how WBMSG refunds a payment.",
   alternates: { canonical: "https://wbmsg.com/refund-policy" },
 };

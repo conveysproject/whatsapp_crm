@@ -34,6 +34,14 @@ export const deals: DocCategory = {
             "Drag and drop cards between stage columns to move a deal through the pipeline.",
           ],
         },
+        {
+          heading: "Connecting Conversations With Revenue",
+          paragraphs: [
+            "Because WBMSG links every deal card directly to a WhatsApp contact record, sales managers can inspect conversation context right alongside deal values without switching tabs between chat tools and a separate CRM.",
+            "Teams typically open new deals from the Inbox right-hand Contact Panel as soon as a prospect shows buying intent, move cards into Qualified or Proposal as quotes are shared on WhatsApp, and close deals in Won or Lost so management can review conversion velocity across the pipeline.",
+          ],
+          tip: "Use separate pipelines when your post-sale renewal workflow follows different milestones than new inbound sales qualification.",
+        },
       ],
     },
     {
@@ -54,6 +62,14 @@ export const deals: DocCategory = {
             "After creation, you can edit stage names and reorder them at any time.",
             "Multiple pipelines let you track separate sales processes in the same workspace — for example, a New Sales pipeline and a Renewals pipeline.",
           ],
+        },
+        {
+          heading: "Designing Clean Pipeline Stages",
+          paragraphs: [
+            "Keep each pipeline concise — 5 to 7 mutually exclusive stages makes bottlenecks immediately obvious on the Kanban board. Every stage should represent an observable buyer milestone, such as Demo Scheduled, Quote Shared on WhatsApp, or Procurement Review, rather than vague internal reminders.",
+            "Agree across sales and support teams on the exact exit criteria for moving a card forward, and keep Won and Lost columns at the far right so active pipeline value remains clear at a glance.",
+          ],
+          note: "You can switch between pipelines from the pipeline dropdown at the top of the Deals page without creating separate workspaces.",
         },
       ],
     },

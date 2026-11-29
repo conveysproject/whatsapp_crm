@@ -64,6 +64,14 @@ export const templates: DocCategory = {
             "Library templates save time compared to writing templates from scratch and are already structured to pass Meta's review.",
           ],
         },
+        {
+          heading: "Best Scenarios for Library Templates",
+          paragraphs: [
+            "Meta's pre-built library excels for standardized transactional use cases such as payment confirmations, shipping dispatches, appointment reminders, feedback surveys, and KYC follow-ups. Because formatting, button types, and variable structures already follow WhatsApp Commerce and Business Messaging rules, approval typically clears rapidly.",
+            "After copying a library template into your workspace, double-check variable phrasing against your brand voice and make sure your contacts' mapped fields align cleanly with positional or named placeholders before launching bulk campaigns.",
+          ],
+          tip: "Pair Utility library templates with automated flows triggered by order or lead updates so customers get verified alerts in seconds.",
+        },
       ],
     },
     {

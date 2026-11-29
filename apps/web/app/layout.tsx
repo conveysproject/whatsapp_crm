@@ -10,31 +10,32 @@ const BASE = "https://wbmsg.com";
 
 export const metadata: Metadata = {
   title: {
-    default: "WBMSG — WhatsApp CRM for Teams",
+    default: "WBMSG — Zero-Markup WhatsApp Business API & CRM",
     template: "%s | WBMSG",
   },
   description:
-    "WBMSG is a WhatsApp-first CRM for small and medium businesses. Shared team inbox, contacts, broadcast campaigns, automation, and AI smart replies — powered by the official Meta WhatsApp Business API.",
+    "WBMSG is a WhatsApp-first CRM built for Indian SMBs. Shared team inbox, Kanban deals, broadcast campaigns, visual automation flows, and AI smart replies with 0% Meta message markup and unlimited team seats.",
   metadataBase: new URL(BASE),
-  alternates: { canonical: BASE },
   openGraph: {
     type: "website",
     siteName: "WBMSG",
-    title: "WBMSG — WhatsApp CRM for Teams",
+    title: "WBMSG — Zero-Markup WhatsApp Business API & CRM",
     description:
-      "Shared team inbox, contacts, broadcast campaigns, automation, and AI smart replies — all via the official Meta WhatsApp Business API.",
+      "Shared team inbox, broadcast campaigns, visual flows, and AI smart replies via the official Meta WhatsApp Business API — with 0% Meta markup and unlimited team seats.",
     url: BASE,
-    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "WBMSG — WhatsApp CRM" }],
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "WBMSG — Zero-Markup WhatsApp CRM" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "WBMSG — WhatsApp CRM for Teams",
-    description: "Shared team inbox, campaigns, automation, and AI replies via WhatsApp Business API.",
+    title: "WBMSG — Zero-Markup WhatsApp Business API & CRM",
+    description:
+      "Shared team inbox, campaigns, automation, and AI smart replies with 0% Meta markup and unlimited team members.",
     images: ["/og-image.png"],
   },
   robots: { index: true, follow: true },
   icons: {
     icon: [
+      { url: "/favicon.ico" },
       { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
       { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
       { url: "/favicon-48x48.png", sizes: "48x48", type: "image/png" },
