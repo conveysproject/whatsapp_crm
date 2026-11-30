@@ -154,7 +154,7 @@ export function DocsSearchModal({ entries }: { entries: DocsSearchEntry[] }): JS
                   setActiveIndex(0);
                 }}
                 onKeyDown={handleKeyDown}
-                placeholder="Search inbox, campaigns, templates, WhatsApp setup..."
+                placeholder="Search inbox, campaigns, templates, API..."
                 className="dsm-input"
               />
               <button
