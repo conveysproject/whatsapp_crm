@@ -10,6 +10,8 @@ import { deals } from "./content/deals";
 import { settings } from "./content/settings";
 import { trustScore } from "./content/trust-score";
 import { messages } from "./content/messages";
+import { developerApi } from "./content/developer-api";
+import { whiteLabel } from "./content/white-label";
 
 export const registry: DocCategory[] = [
   gettingStarted,
@@ -23,4 +25,6 @@ export const registry: DocCategory[] = [
   settings,
   trustScore,
   messages,
+  whiteLabel,
+  developerApi,
 ];

@@ -146,6 +146,27 @@ export default function DocsHomePage(): JSX.Element {
         }
         .dhp-card-more { font-size: .75rem; font-weight: 600; color: var(--g7); margin-top: 8px; }
 
+        /* DEVELOPER API SPOTLIGHT */
+        .dhp-dev {
+          margin-top: 2rem; padding: 1.35rem 1.45rem; border-radius: 12px;
+          background: #F0FDFA; border: 1px solid #99F6E4;
+          display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;
+        }
+        .dhp-dev-badge {
+          display: inline-block; font-size: .66rem; font-weight: 700; text-transform: uppercase;
+          letter-spacing: .05em; padding: 2px 8px; border-radius: 999px;
+          background: #CCFBF1; color: #0F766E; margin-bottom: .4rem;
+        }
+        .dhp-dev-t { font-size: 1rem; font-weight: 700; color: var(--t1); }
+        .dhp-dev-s { font-size: .82rem; color: var(--t2); margin-top: 2px; max-width: 560px; }
+        .dhp-dev-links { display: flex; flex-wrap: wrap; gap: .45rem; }
+        .dhp-dev-link {
+          font-size: .78rem; font-weight: 600; color: #0F766E; text-decoration: none;
+          padding: 6px 11px; border-radius: 8px; background: #fff; border: 1px solid #99F6E4;
+          transition: border-color .15s, background .15s;
+        }
+        .dhp-dev-link:hover { border-color: #0F766E; background: #CCFBF1; }
+
         /* SUPPORT STRIP */
         .dhp-support {
           margin-top: 2.5rem; padding: 1.35rem 1.5rem; border-radius: 12px;
@@ -227,6 +248,35 @@ export default function DocsHomePage(): JSX.Element {
           </Link>
         ))}
       </div>
+
+      {/* Developer API Spotlight */}
+      <section className="dhp-dev" aria-label="Developer REST API">
+        <div>
+          <span className="dhp-dev-badge">Client REST API</span>
+          <div className="dhp-dev-t">Integrating WBMSG with your backend?</div>
+          <p className="dhp-dev-s">
+            Send WhatsApp messages, submit Meta templates, and verify signed delivery webhooks with
+            our REST API.
+          </p>
+        </div>
+        <div className="dhp-dev-links">
+          <Link href="/docs/developer-api/authentication-and-setup" className="dhp-dev-link">
+            Auth & Setup →
+          </Link>
+          <Link href="/docs/developer-api/send-and-list-messages" className="dhp-dev-link">
+            Send Messages →
+          </Link>
+          <Link href="/docs/developer-api/manage-templates-api" className="dhp-dev-link">
+            Templates API →
+          </Link>
+          <Link href="/docs/developer-api/webhooks-and-callbacks" className="dhp-dev-link">
+            Webhooks →
+          </Link>
+          <Link href="/docs/developer-api/errors-and-analytics" className="dhp-dev-link">
+            Errors & Usage →
+          </Link>
+        </div>
+      </section>
 
       {/* Support Strip */}
       <div className="dhp-support">

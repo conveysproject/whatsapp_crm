@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { registry } from "../../../../../lib/docs/registry";
 import { articleSchema, breadcrumbSchema, howToSchema } from "../../../../../lib/docs/structured-data";
 import { DocsImageLightbox } from "@/components/docs/DocsImageLightbox";
+import { DocsCodeBlock } from "@/components/docs/DocsCodeBlock";
 import type { DocArticle } from "../../../../../lib/docs/types";
 
 const BASE = "https://wbmsg.com";
@@ -196,6 +197,94 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
         .dap-note-ic { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
         .dap-note-text { font-size: .85rem; color: #1E40AF; line-height: 1.6; }
 
+        .dap-endpoints { display: flex; flex-direction: column; gap: .55rem; margin-top: .75rem; }
+        .dap-ep {
+          display: flex; flex-wrap: wrap; align-items: center; gap: .6rem;
+          padding: .7rem .9rem; border: 1px solid var(--bd); border-radius: 9px;
+          background: var(--g50);
+        }
+        .dap-method {
+          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+          font-size: .7rem; font-weight: 800; letter-spacing: .04em;
+          padding: 3px 8px; border-radius: 6px; text-transform: uppercase; flex-shrink: 0;
+        }
+        .dap-method-get { background: #D1FAE5; color: #065F46; }
+        .dap-method-post { background: #DBEAFE; color: #1E40AF; }
+        .dap-method-put, .dap-method-patch { background: #FEF3C7; color: #92400E; }
+        .dap-method-delete { background: #FEE2E2; color: #991B1B; }
+        .dap-ep-path {
+          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+          font-size: .8rem; font-weight: 600; color: var(--t1); word-break: break-all;
+        }
+        .dap-ep-sum { font-size: .8rem; color: var(--t3); margin-left: auto; }
+
+        .dap-table-wrap {
+          margin-top: .85rem; overflow-x: auto; border: 1px solid var(--bd);
+          border-radius: 10px; background: #fff;
+        }
+        .dap-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .83rem; }
+        .dap-table th {
+          background: var(--g50); color: var(--t2); font-size: .72rem;
+          font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+          padding: .65rem .85rem; border-bottom: 1px solid var(--bd);
+        }
+        .dap-table td {
+          padding: .68rem .85rem; border-bottom: 1px solid var(--bd);
+          color: var(--t2); vertical-align: top; line-height: 1.55;
+        }
+        .dap-table tr:last-child td { border-bottom: none; }
+        .dap-field-name {
+          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+          font-size: .8rem; font-weight: 700; color: var(--t1); white-space: nowrap;
+        }
+        .dap-field-type {
+          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+          font-size: .75rem; color: var(--g7); white-space: nowrap;
+        }
+        .dap-req {
+          display: inline-block; margin-left: 6px; font-size: .64rem; font-weight: 700;
+          padding: 1px 6px; border-radius: 999px; background: #FEE2E2; color: #991B1B;
+          font-family: var(--font-dm), system-ui, sans-serif;
+        }
+        .dap-opt {
+          display: inline-block; margin-left: 6px; font-size: .64rem; font-weight: 600;
+          padding: 1px 6px; border-radius: 999px; background: var(--g50); color: var(--t3);
+          border: 1px solid var(--bd);
+          font-family: var(--font-dm), system-ui, sans-serif;
+        }
+
+        .dcb-wrap {
+          margin-top: .85rem; border-radius: 10px; overflow: hidden;
+          border: 1px solid #1E293B; background: #0F172A; color: #E2E8F0;
+        }
+        .dcb-head {
+          display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+          padding: .5rem .85rem; background: #1E293B; border-bottom: 1px solid #334155;
+        }
+        .dcb-meta { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+        .dcb-lang {
+          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+          font-size: .68rem; font-weight: 700; text-transform: uppercase;
+          color: #34D399; background: rgba(16, 185, 129, .14);
+          padding: 2px 7px; border-radius: 5px; flex-shrink: 0;
+        }
+        .dcb-title {
+          font-size: .76rem; font-weight: 600; color: #CBD5E1;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .dcb-copy {
+          font-size: .72rem; font-weight: 600; color: #E2E8F0;
+          background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .16);
+          border-radius: 6px; padding: 3px 9px; cursor: pointer; flex-shrink: 0;
+          transition: background .15s, border-color .15s;
+        }
+        .dcb-copy:hover { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .3); }
+        .dcb-pre {
+          margin: 0; padding: .95rem 1rem; overflow-x: auto;
+          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+          font-size: .79rem; line-height: 1.6; color: #F1F5F9;
+        }
+
         .dap-img-wrap { margin-top: 1rem; border-radius: 10px; overflow: hidden; border: 1px solid var(--bd); box-shadow: 0 2px 12px rgba(0,20,10,.06); }
         .dap-img-wrap img { width: 100%; height: auto; display: block; }
         .dap-img-caption { font-size: .76rem; color: var(--t3); text-align: center; padding: .5rem .75rem; background: var(--g50); border-top: 1px solid var(--bd); }
@@ -298,6 +387,62 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
                   ))}
                 </ol>
               )}
+
+              {sec.endpoints && sec.endpoints.length > 0 && (
+                <div className="dap-endpoints">
+                  {sec.endpoints.map((ep, j) => (
+                    <div key={j} className="dap-ep">
+                      <span className={`dap-method dap-method-${ep.method.toLowerCase()}`}>
+                        {ep.method}
+                      </span>
+                      <code className="dap-ep-path">{ep.path}</code>
+                      {ep.summary && <span className="dap-ep-sum">{ep.summary}</span>}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {sec.fields && sec.fields.length > 0 && (
+                <div className="dap-table-wrap">
+                  <table className="dap-table">
+                    <thead>
+                      <tr>
+                        <th>Field</th>
+                        <th>Type</th>
+                        <th>Description</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sec.fields.map((f, j) => (
+                        <tr key={j}>
+                          <td>
+                            <span className="dap-field-name">{f.name}</span>
+                            {f.required !== undefined && (
+                              <span className={f.required ? "dap-req" : "dap-opt"}>
+                                {f.required ? "required" : "optional"}
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            <span className="dap-field-type">{f.type}</span>
+                          </td>
+                          <td>{f.description}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {sec.codeBlocks && sec.codeBlocks.length > 0 &&
+                sec.codeBlocks.map((cb, j) => (
+                  <DocsCodeBlock
+                    key={j}
+                    title={cb.title}
+                    language={cb.language}
+                    code={cb.code}
+                  />
+                ))}
 
               {sec.image && (
                 <DocsImageLightbox

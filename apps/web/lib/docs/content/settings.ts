@@ -318,21 +318,22 @@ export const settings: DocCategory = {
     {
       title: "Vendor & API Settings",
       slug: "vendor-settings",
-      description: "Configure bot timing, automatic message deletion, and API credentials.",
+      description: "Configure bot timing, automatic message deletion, API credentials, and usage logs.",
       sections: [
         {
           paragraphs: [
-            "Go to Settings > Vendor Settings to access advanced configuration options.",
+            "Go to Settings > Advanced Settings to configure workspace timing controls and manage API credentials.",
             "Bot Response Timeout — set how many seconds WBMSG waits before considering the bot unresponsive.",
-            "API Credentials — create, edit, rotate, and revoke the Auth ID and Auth Token used by the WBMSG API. The token is shown only once, when a credential is created or rotated. Requires API access on your plan.",
-            "Webhook Retry Count — how many times WBMSG retries a failed webhook delivery.",
-            "Rate Limiting Configuration — control how many API requests are allowed per time window.",
+            "API Credentials — create, edit, rotate, and revoke up to 10 active Auth ID and Auth Token pairs used by the WBMSG REST API. The Auth Token is shown only once when created or rotated, alongside optional HTTPS Callback URL (outbound delivery statuses) and Inbound URL (incoming customer messages).",
+            "View Usage — track 24h, 7d, and 30d API request counts, endpoint breakdown, failed requests, and webhook callback attempts.",
           ],
+          note: "API Credentials require API access to be enabled on your account. Contact support if you need API access turned on for your workspace.",
         },
         {
           heading: "Security & Credential Hygiene",
           paragraphs: [
-            "Store newly generated Auth Tokens inside server-side secret managers or environment variables right after rotation, never inside frontend client bundles. Whenever an integration engineer leaves or suspects exposure, issue a rotated credential and revoke the older key immediately.",
+            "Store newly generated Auth Tokens inside server-side secret managers or environment variables right after rotation, never inside frontend client bundles. Whenever an integration engineer leaves or suspects exposure, rotate the credential or revoke the older key immediately.",
+            "For complete REST endpoint guides, HTTP Basic authentication setup, WhatsApp template management, and HMAC-SHA256 webhook verification samples, visit the Developer API section in this Help Center.",
           ],
         },
       ],
@@ -378,24 +379,23 @@ export const settings: DocCategory = {
     {
       title: "Branding Settings",
       slug: "branding",
-      description: "Customize your workspace logo, colors, and font.",
+      description: "Configure white-label brand name, primary color, logos, support email, and your /c/ client sign-in URL.",
       sections: [
         {
           paragraphs: [
-            "Go to Settings > Branding to customize how your workspace looks.",
-            "Upload a logo and favicon.",
-            "Set your primary and secondary brand colors using the color pickers.",
-            "Choose a font family from the available options.",
-            "A live preview updates as you make changes.",
+            "Agency/parent admins can open Settings > Branding to white-label WBMSG for themselves and their linked client workspaces.",
+            "Set your Brand name (2–40 characters), choose a Primary color (#RRGGBB) to generate the theme palette across buttons and menus, add a required Support email, and pick a Web address slug to launch your branded client sign-in page at /c/<your-address>.",
+            "Upload light and dark variants for Logo, Small logo, and Favicon (PNG, JPEG, WebP, or ICO for favicons), preview updates live, and optionally toggle Hide 'Powered by WBMSG'.",
           ],
+          note: "Once your brand is approved and shows Live, click View as client to test the /c/<your-address> portal. Changing Brand name, Web address, or images requires re-approval before going back live.",
         },
         {
-          heading: "Tailoring Workspace Identity",
+          heading: "Full White-Label & Email Setup",
           paragraphs: [
-            "Setting a familiar company logo, high-contrast brand accent palette, and clean readable typography ensures every internal operator feels at home immediately after login without impacting external WhatsApp customer experiences.",
-            "Teams operating multiple divisions or managing custom client portals can preview logo scaling, contrast legibility across sidebar accents, and favicon appearance in real time before clicking save, keeping every workspace visually consistent and unmistakable for support agents.",
+            "Paired with Settings > Email (custom SMTP or SendGrid, Mailgun, Postmark, Resend, Brevo, SparkPost) and the Clients workspace portal, linked client organizations inherit your approved brand and email experience automatically.",
+            "Read the White Label & Agencies section in this Help Center for complete asset size limits, custom email setup, and client workspace management steps.",
           ],
-          tip: "Branding settings affect how your workspace appears to your team members.",
+          tip: "Use transparent PNG or WebP images for logos and test both standard and dark-mode image slots so branding looks crisp everywhere.",
         },
       ],
     },
@@ -451,7 +451,7 @@ export const settings: DocCategory = {
           heading: "Using Account IDs During Support Escalations",
           paragraphs: [
             "Because Account Details displays your verified WABA ID and Organization Status in one read-only view, copy those exact identifiers whenever opening Meta Business support tickets or contacting WBMSG support regarding webhook sync, display-name approvals, or template category reviews.",
-            "Administrators should also confirm Trial End Date or workspace status alongside Connected WhatsApp account details before scheduling multi-day automated drips or migrating high-volume broadcast lists into production campaigns.",
+            "Administrators should also confirm Trial End Date or workspace status alongside Connected WhatsApp account details before scheduling multi-day automated drips or migrating high-volume broadcast lists into production campaigns. If your workspace is linked to an agency/parent organization, Account Details also displays the Linked organizations card showing admin access logs and a Leave option.",
           ],
         },
       ],

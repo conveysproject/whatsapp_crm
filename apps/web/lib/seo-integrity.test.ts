@@ -55,6 +55,37 @@ describe("WBMSG Search Console SEO integrity", () => {
       ),
     );
     expect(embeddedImages.size).toBeGreaterThanOrEqual(23);
+
+    const devApi = registry.find((c) => c.slug === "developer-api");
+    expect(devApi?.articles.length).toBeGreaterThanOrEqual(5);
+    const whiteLabelCat = registry.find((c) => c.slug === "white-label");
+    expect(whiteLabelCat?.articles.length).toBeGreaterThanOrEqual(3);
+
+    const forbiddenPublicDocsPatterns: RegExp[] = [
+      /plivo/i,
+      /PUBLIC_API_/,
+      /API_REQUEST_LOG_/,
+      /plan_feature_/,
+      /send_for_children/,
+      /settings_api_key|settings_access|parent_access/,
+      /canBeParent/,
+      /\/api\/v1\//,
+      /localhost:4000/,
+    ];
+    const docsFiles = [
+      "lib/docs/content/developer-api.ts",
+      "lib/docs/content/white-label.ts",
+      "lib/docs/content/settings.ts",
+      "app/(public)/docs/page.tsx",
+      "app/(public)/docs/[category]/page.tsx",
+      "app/(public)/docs/[category]/[slug]/page.tsx",
+    ];
+    for (const rel of docsFiles) {
+      const content = readFileSync(join(WEB_ROOT, rel), "utf8");
+      for (const pattern of forbiddenPublicDocsPatterns) {
+        expect(content, `${rel} leaked internal pattern ${pattern}`).not.toMatch(pattern);
+      }
+    }
   });
 
   it("ensures landing page links cleanly to docs and contains zero '#' placeholder links", () => {
