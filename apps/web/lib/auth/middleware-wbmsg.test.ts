@@ -40,6 +40,13 @@ describe("wbmsgMiddleware", () => {
       expect(r.headers.get("x-middleware-next"), p).toBe("1");
     }
   });
+  it("permanently redirects legacy /& and /index.html traps to / without sign-in redirect", async () => {
+    for (const p of ["/&", "/%26", "/index.html"]) {
+      const r = await wbmsgMiddleware(req(p));
+      expect(r.status, p).toBe(308);
+      expect(loc(r), p).toBe("https://app.test/");
+    }
+  });
   describe("branded entry paths (/c/<slug>)", () => {
     const publicPaths = ["/c/acme/sign-in", "/c/acme/forgot-password", "/c/a-b-c/sign-in", "/c/abc/sign-in", `/c/${"a".repeat(40)}/forgot-password`];
     const protectedPaths = [

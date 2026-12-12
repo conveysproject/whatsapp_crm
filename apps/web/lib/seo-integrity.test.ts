@@ -170,4 +170,24 @@ describe("WBMSG Search Console SEO integrity", () => {
   it("ships root favicon.ico on disk", () => {
     expect(existsSync(join(WEB_ROOT, "public/favicon.ico"))).toBe(true);
   });
+
+  it("redirects legacy /& and www host cleanly and adds X-Robots-Tag headers", async () => {
+    const nextConfigSrc = readFileSync(join(WEB_ROOT, "next.config.ts"), "utf8");
+    expect(nextConfigSrc).toContain("www.wbmsg.com");
+    expect(nextConfigSrc).toContain('source: "/&"');
+    expect(nextConfigSrc).toContain("X-Robots-Tag");
+
+    const mwSrc = readFileSync(join(WEB_ROOT, "lib/auth/middleware-wbmsg.ts"), "utf8");
+    expect(mwSrc).toContain('pathname === "/&"');
+
+    const cfg = robots();
+    const rule = Array.isArray(cfg.rules) ? cfg.rules[0] : cfg.rules;
+    expect(rule?.disallow).toEqual(expect.arrayContaining(["/invitations/", "/client-invitations/"]));
+
+    const sd = await import("@/lib/docs/structured-data");
+    const faqSchema = sd.faqPageSchema([{ question: "Test question?", answer: "Detailed answer." }]);
+    expect(faqSchema?.["@type"]).toBe("FAQPage");
+    expect(sd.faqPageSchema([])).toBeNull();
+    expect(sd.organizationSchema().logo).toContain("wbmsg_logo.png");
+  });
 });

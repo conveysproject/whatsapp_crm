@@ -284,10 +284,22 @@ export default async function BlogPostPage({
                 See our{" "}
                 <Link href="/services/whatsapp-crm" className="font-semibold text-emerald-700 hover:underline">
                   WhatsApp CRM software
+                </Link>
+                ,{" "}
+                <Link href="/services/whatsapp-business-api" className="font-semibold text-emerald-700 hover:underline">
+                  WhatsApp Business API setup
+                </Link>
+                , or{" "}
+                <Link href="/services/whatsapp-marketing-automation" className="font-semibold text-emerald-700 hover:underline">
+                  broadcast automation services
                 </Link>{" "}
-                — shared inbox, broadcasts and chatbot flows on the official API — or read more in{" "}
+                — and explore our{" "}
+                <Link href="/blog/whatsapp-business-api-india-guide" className="font-semibold text-emerald-700 hover:underline">
+                  WhatsApp API pricing guide
+                </Link>{" "}
+                or{" "}
                 <Link href="/blog/whatsapp-crm-for-small-business" className="font-semibold text-emerald-700 hover:underline">
-                  our WhatsApp CRM guide
+                  WhatsApp CRM guide
                 </Link>
                 .
               </p>

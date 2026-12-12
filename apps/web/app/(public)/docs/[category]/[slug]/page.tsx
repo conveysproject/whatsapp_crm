@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { JSX } from "react";
 import type { Metadata } from "next";
 import { registry } from "../../../../../lib/docs/registry";
-import { articleSchema, breadcrumbSchema, howToSchema } from "../../../../../lib/docs/structured-data";
+import { articleSchema, breadcrumbSchema, faqPageSchema, howToSchema } from "../../../../../lib/docs/structured-data";
 import { DocsImageLightbox } from "@/components/docs/DocsImageLightbox";
 import { DocsCodeBlock } from "@/components/docs/DocsCodeBlock";
 import type { DocArticle } from "../../../../../lib/docs/types";
@@ -82,10 +82,19 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
   const prev = artIndex > 0 ? cat.articles[artIndex - 1] : null;
   const next = artIndex < cat.articles.length - 1 ? cat.articles[artIndex + 1] : null;
 
+  const crossCategoryLinks = registry
+    .filter((c) => c.slug !== cat.slug && c.articles[0])
+    .slice(0, 4)
+    .map((c) => ({
+      href: `/docs/${c.slug}/${c.articles[0]!.slug}`,
+      label: `${c.title}: ${c.articles[0]!.title}`,
+    }));
+
   const schemas = [
     articleSchema(art, cat),
     breadcrumbSchema(cat, art),
     howToSchema(art),
+    art.faqs?.length ? faqPageSchema(art.faqs) : null,
   ].filter(Boolean);
 
   const readMins = estimateReadMins(art);
@@ -316,6 +325,12 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
           text-decoration: none; transition: border-color .15s, color .15s;
         }
         .dap-related-link:hover { border-color: var(--g200); color: var(--g7); }
+        .dap-faq { margin-top: 2.25rem; padding-top: 1.75rem; border-top: 1px solid var(--bd); }
+        .dap-faq-h { font-size: 1.05rem; font-weight: 700; color: var(--t1); margin-bottom: .9rem; }
+        .dap-faq-list { display: flex; flex-direction: column; gap: .6rem; }
+        .dap-faq-item { border: 1px solid var(--bd); border-radius: 9px; padding: .85rem 1rem; background: #fff; }
+        .dap-faq-q { font-size: .88rem; font-weight: 700; color: var(--t1); cursor: pointer; }
+        .dap-faq-a { margin-top: .5rem; font-size: .84rem; color: var(--t2); line-height: 1.6; }
 
         .dap-cta {
           margin-top: 1.5rem; padding: 1.25rem 1.4rem; border-radius: 11px;
@@ -475,6 +490,21 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
             </div>
           ))}
 
+          {/* Optional FAQ */}
+          {art.faqs && art.faqs.length > 0 && (
+            <section className="dap-faq" aria-label="Frequently Asked Questions">
+              <h2 className="dap-faq-h">Frequently Asked Questions</h2>
+              <div className="dap-faq-list">
+                {art.faqs.map((faq) => (
+                  <details key={faq.question} className="dap-faq-item">
+                    <summary className="dap-faq-q">{faq.question}</summary>
+                    <p className="dap-faq-a">{faq.answer}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Prev / Next navigation */}
           <div className="dap-nav">
             {prev ? (
@@ -495,23 +525,41 @@ export default async function ArticlePage({ params }: Props): Promise<JSX.Elemen
             )}
           </div>
 
-          {/* Related guides in same category */}
-          {cat.articles.length > 1 && (
+          {/* Related guides in same category + cross-category links */}
+          {(cat.articles.length > 1 || crossCategoryLinks.length > 0) && (
             <section className="dap-related" aria-label={`More in ${cat.title}`}>
-              <h2 className="dap-related-h">More Guides in {cat.title}</h2>
-              <div className="dap-related-grid">
-                {cat.articles
-                  .filter((sibling) => sibling.slug !== art.slug)
-                  .map((sibling) => (
-                    <Link
-                      key={sibling.slug}
-                      href={`/docs/${cat.slug}/${sibling.slug}`}
-                      className="dap-related-link"
-                    >
-                      {sibling.title} →
-                    </Link>
-                  ))}
-              </div>
+              {cat.articles.length > 1 && (
+                <>
+                  <h2 className="dap-related-h">More Guides in {cat.title}</h2>
+                  <div className="dap-related-grid">
+                    {cat.articles
+                      .filter((sibling) => sibling.slug !== art.slug)
+                      .map((sibling) => (
+                        <Link
+                          key={sibling.slug}
+                          href={`/docs/${cat.slug}/${sibling.slug}`}
+                          className="dap-related-link"
+                        >
+                          {sibling.title} →
+                        </Link>
+                      ))}
+                  </div>
+                </>
+              )}
+              {crossCategoryLinks.length > 0 && (
+                <>
+                  <h2 className="dap-related-h" style={{ marginTop: cat.articles.length > 1 ? "1.1rem" : 0 }}>
+                    Explore Other Topics
+                  </h2>
+                  <div className="dap-related-grid">
+                    {crossCategoryLinks.map((item) => (
+                      <Link key={item.href} href={item.href} className="dap-related-link">
+                        {item.label} →
+                      </Link>
+                    ))}
+                  </div>
+                </>
+              )}
             </section>
           )}
 

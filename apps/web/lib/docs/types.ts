@@ -36,11 +36,17 @@ export interface DocSection {
   image?: DocImage
 }
 
+export interface DocFaq {
+  question: string
+  answer: string
+}
+
 export interface DocArticle {
   title: string
   slug: string
   description: string
   sections: DocSection[]
+  faqs?: DocFaq[]
 }
 
 export interface DocCategory {

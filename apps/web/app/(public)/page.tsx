@@ -6,32 +6,66 @@ import PricingSection from "./pricing-section";
 import TawkChat from "./tawk-chat";
 import { bricolage, dmSans } from "@/lib/fonts";
 import { fetchPublicPricing, freeAllowanceLabel } from "@/lib/public-pricing";
-import { softwareApplicationSchema } from "@/lib/docs/structured-data";
+import { faqPageSchema, softwareApplicationSchema } from "@/lib/docs/structured-data";
 
 const BASE = "https://wbmsg.com";
 
 export const metadata: Metadata = {
   title: {
-    absolute: "WBMSG — WhatsApp Communication & Marketing Platform",
+    absolute: "WBMSG — WhatsApp CRM & Shared Team Inbox",
   },
   description:
-    "AI-powered WhatsApp communication & marketing platform built on the official Meta Cloud API. Shared team inbox, contacts, broadcast campaigns, automation flows, and Kanban deals with 0% Meta markup.",
+    "AI-powered WhatsApp CRM & shared team inbox built on the official Meta Cloud API. Manage contacts, automate campaigns, close deals with 0% Meta markup.",
   alternates: { canonical: BASE },
   openGraph: {
-    title: "WBMSG — WhatsApp Communication & Marketing Platform",
+    title: "WBMSG — WhatsApp CRM & Shared Team Inbox",
     description:
-      "AI-powered WhatsApp communication & marketing platform. Manage contacts, automate campaigns, close deals — all from WhatsApp.",
+      "AI-powered WhatsApp CRM & shared team inbox. Manage contacts, automate campaigns, close deals — all from WhatsApp with 0% markup.",
     url: BASE,
     type: "website",
     images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "WBMSG — WhatsApp CRM" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "WBMSG — WhatsApp Communication & Marketing Platform",
-    description: "Manage contacts, automate campaigns, and close deals on WhatsApp with 0% Meta markup.",
+    title: "WBMSG — WhatsApp CRM & Shared Team Inbox",
+    description: "Manage shared team inbox, automate campaigns, and close deals on WhatsApp with 0% Meta markup.",
     images: ["/og-image.png"],
   },
 };
+
+const HOME_FAQS = [
+  {
+    question: "What is a WhatsApp shared team inbox and how does WBMSG handle multiple agents?",
+    answer:
+      "A WhatsApp shared team inbox connects your single official WhatsApp Business API number to a real-time multi-agent workspace. Unlimited agents can assign threads, switch statuses between Open, Pending, and Resolved, apply labels, insert canned responses, and view contact history without replying over each other.",
+  },
+  {
+    question: "Does WBMSG add any markup on top of Meta WhatsApp API conversation charges?",
+    answer:
+      "No. WBMSG applies 0% markup on Meta's WhatsApp Cloud API rates — Meta bills its own message charges directly, while customer service replies inside the 24-hour customer service window do not count toward your monthly WBMSG volume band.",
+  },
+  {
+    question: "Are there per-seat charges or feature limits for team members?",
+    answer:
+      "No. Every WBMSG workspace includes unlimited team members, unlimited contacts, the shared team inbox, broadcast campaigns, visual automation flows, AI smart replies, and API access — starting with 500 free messages every month.",
+  },
+  {
+    question: "How fast can we connect our WhatsApp Business Account?",
+    answer:
+      "You can sign up, complete your business profile, authorize your Meta WhatsApp Business Account via Embedded Signup, and invite teammates in minutes.",
+  },
+];
+
+const HOME_DOC_LINKS = [
+  { href: "/docs/inbox/inbox-overview", label: "WhatsApp Inbox Overview" },
+  { href: "/docs/getting-started/what-is-wbmsg", label: "What is WBMSG?" },
+  { href: "/docs/getting-started/connect-whatsapp", label: "Connect WhatsApp API" },
+  { href: "/docs/campaigns/what-are-campaigns", label: "Broadcast Campaigns" },
+  { href: "/docs/automation/automation-overview", label: "Automation & Flows" },
+  { href: "/docs/contacts/contacts-overview", label: "Contacts & Segments" },
+  { href: "/docs/deals/deals-overview", label: "Kanban Deals" },
+  { href: "/docs", label: "All Help Center Guides →" },
+];
 
 const FEATURES = [
   { icon: "📥", tag: "Inbox", tc: "#0BBF77", tb: "#E6F9F1", title: "Shared Team Inbox", desc: "All WhatsApp conversations in one place. Multiple agents, real-time updates, Open/Pending/Resolved status — no message left behind." },
@@ -45,12 +79,19 @@ const FEATURES = [
 export default async function LandingPage(): Promise<JSX.Element> {
   const pricing = await fetchPublicPricing();
   const freeLabel = freeAllowanceLabel(pricing?.freeAllowance ?? 500);
+  const homeFaqLd = faqPageSchema(HOME_FAQS);
   return (
     <div className={`${bricolage.variable} ${dmSans.variable} tr`}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareApplicationSchema()) }}
       />
+      {homeFaqLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(homeFaqLd) }}
+        />
+      )}
       <TawkChat />
       <style>{`
         .tr {
@@ -214,6 +255,16 @@ export default async function LandingPage(): Promise<JSX.Element> {
         .ins-btn-o { font-size: .7rem; padding: 5px 13px; border-radius: 7px; border: 1px solid var(--bd); color: var(--t2); text-decoration: none; transition: border-color .18s; }
         .ins-btn-o:hover { border-color: var(--g); color: var(--t1); }
 
+        /* FAQ & DOCS */
+        .faq-wrap { max-width: 860px; margin: 0 auto; padding: 0 1.5rem; }
+        .faq-list { display: flex; flex-direction: column; gap: .75rem; margin-top: 2rem; }
+        .faq-item { background: #fff; border: 1px solid var(--bd); border-radius: var(--r); padding: 1.1rem 1.25rem; box-shadow: var(--sh); }
+        .faq-q { font-family: var(--font-br); font-size: .98rem; font-weight: 700; color: var(--t1); cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+        .faq-a { margin-top: .7rem; font-size: .86rem; color: var(--t2); line-height: 1.65; }
+        .doc-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: .55rem; margin-top: 2rem; }
+        .doc-pill { font-size: .8rem; font-weight: 600; color: var(--g7); background: #fff; border: 1px solid var(--g200); border-radius: 999px; padding: 6px 14px; text-decoration: none; transition: all .15s; }
+        .doc-pill:hover { background: var(--g100); color: var(--g9); }
+
         /* FOOTER */
         .ft { padding: 4rem 0 2rem; border-top: 1px solid var(--bd); }
         .ft-g { display: grid; grid-template-columns: 2.5fr 1fr 1fr 1.4fr; gap: 2.5rem; margin-bottom: 3rem; }
@@ -263,6 +314,7 @@ export default async function LandingPage(): Promise<JSX.Element> {
               const [label, hash] = s.split("#");
               return <a key={hash} href={`#${hash}`} className="nav-lnk">{label}</a>;
             })}
+            <Link href="/docs" className="nav-lnk">Docs</Link>
           </div>
           <div className="nav-act">
             <Link href="/sign-in" className="btn-gh">Log in</Link>
@@ -473,6 +525,38 @@ export default async function LandingPage(): Promise<JSX.Element> {
 
       {/* PRICING */}
       <PricingSection pricing={pricing} />
+
+      {/* FAQ & HELP CENTER LINKS */}
+      <section className="sec sec-alt" style={{ borderTop: "1px solid var(--bd)" }}>
+        <div className="faq-wrap">
+          <div style={{ textAlign: "center" }}>
+            <h2 className="h2">Frequently Asked Questions &amp; Docs</h2>
+            <p className="sec-sub" style={{ maxWidth: "560px", margin: ".75rem auto 0" }}>
+              Answers on our WhatsApp shared team inbox, zero-markup billing, and getting started.
+            </p>
+          </div>
+
+          <div className="faq-list">
+            {HOME_FAQS.map((faq) => (
+              <details key={faq.question} className="faq-item">
+                <summary className="faq-q">
+                  <span>{faq.question}</span>
+                  <span style={{ color: "var(--g7)", fontSize: "1.1rem" }} aria-hidden="true">+</span>
+                </summary>
+                <p className="faq-a">{faq.answer}</p>
+              </details>
+            ))}
+          </div>
+
+          <div className="doc-pills">
+            {HOME_DOC_LINKS.map((item) => (
+              <Link key={item.href} href={item.href} className="doc-pill">
+                {item.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* FINAL CTA */}
       <section className="sec sec-dk" style={{textAlign:"center"}}>

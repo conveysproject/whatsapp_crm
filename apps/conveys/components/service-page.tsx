@@ -331,25 +331,34 @@ export function ServicePage({
         </section>
 
         {/* ── Related Guides / Links ── */}
-        {extraLinks && extraLinks.length > 0 && (
-          <section className="border-t border-slate-100 bg-white py-16">
-            <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-              <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">Related Guides &amp; Resources</h2>
-              <ul className="mt-6 grid gap-3 sm:grid-cols-2">
-                {extraLinks.map((r) => (
-                  <li key={r.href}>
-                    <Link
-                      href={r.href}
-                      className="block rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm font-semibold text-brand-cobalt transition hover:border-brand-cobalt hover:bg-blue-50/50"
-                    >
-                      {r.label} →
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
-        )}
+        {(() => {
+          const fallbackLinks = [
+            { href: "/services", label: "Explore All 30 Software & Cloud Services" },
+            { href: "/blog/whatsapp-business-api-india-guide", label: "WhatsApp Business API Pricing & Setup Guide" },
+            { href: "/blog/web-development-company-india-how-to-choose", label: "How to Choose a Web Development Partner (2026)" },
+            { href: "/locations", label: "Global Delivery Coverage (UK, UAE, US, SG)" },
+          ];
+          const guideLinks = extraLinks && extraLinks.length > 0 ? extraLinks : fallbackLinks;
+          return (
+            <section className="border-t border-slate-100 bg-white py-16">
+              <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+                <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">Related Guides &amp; Resources</h2>
+                <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+                  {guideLinks.map((r) => (
+                    <li key={r.href}>
+                      <Link
+                        href={r.href}
+                        className="block rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm font-semibold text-brand-cobalt transition hover:border-brand-cobalt hover:bg-blue-50/50"
+                      >
+                        {r.label} →
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          );
+        })()}
 
         {/* ── Related Services ── */}
         {related.length > 0 && (

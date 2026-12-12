@@ -765,6 +765,33 @@ export function ConveysHome({
                 );
               })}
             </div>
+
+            <div className="mt-10 rounded-2xl border border-slate-200 bg-slate-50 p-6">
+              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-brand-cobalt">
+                Popular Services &amp; Guides
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {[
+                  { href: "/services/whatsapp-crm", label: "WhatsApp CRM Development" },
+                  { href: "/services/site-migration", label: "Zero-Downtime Site Migration" },
+                  { href: "/services/whatsapp-business-api", label: "WhatsApp Business API Setup" },
+                  { href: "/services/whatsapp-marketing-automation", label: "WhatsApp Marketing Automation" },
+                  { href: "/services/custom-software-development", label: "Custom Software" },
+                  { href: "/services/devops-cicd", label: "DevOps & CI/CD" },
+                  { href: "/blog/whatsapp-business-api-india-guide", label: "WhatsApp API Pricing Guide" },
+                  { href: "/blog/whatsapp-crm-for-small-business", label: "WhatsApp CRM Guide" },
+                  { href: "/locations/london", label: "London Delivery" },
+                ].map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-cobalt hover:text-brand-cobalt"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
       )}

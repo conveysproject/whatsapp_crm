@@ -37,6 +37,20 @@ export const inbox: DocCategory = {
           ],
         },
       ],
+      faqs: [
+        {
+          question: "How many agents can use the WBMSG WhatsApp inbox at the same time?",
+          answer: "Every WBMSG account includes unlimited team members at no per-seat charge. Your sales, support, and ops staff can collaborate in the same shared inbox concurrently.",
+        },
+        {
+          question: "How do replies work after Meta's 24-hour messaging window closes?",
+          answer: "When more than 24 hours have passed since the customer's last message, Meta requires an approved WhatsApp Message Template. Open the Template Picker directly inside the inbox composer to insert and send one.",
+        },
+        {
+          question: "Can agents view CRM fields and Deals alongside a WhatsApp conversation?",
+          answer: "Yes. Open the collapsible Contact Panel on the right side of any thread to inspect custom fields, lead statuses, tags, and linked Deals without leaving the conversation.",
+        },
+      ],
     },
     {
       title: "Using the Conversation List",

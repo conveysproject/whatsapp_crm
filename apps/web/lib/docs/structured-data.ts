@@ -1,4 +1,4 @@
-import type { DocArticle, DocCategory } from "./types";
+import type { DocArticle, DocCategory, DocFaq } from "./types";
 
 const BASE = "https://wbmsg.com";
 
@@ -8,9 +8,16 @@ export function organizationSchema() {
     "@type": "Organization",
     name: "WBMSG",
     url: BASE,
+    logo: `${BASE}/wbmsg_logo.png`,
+    email: "info@conveys.in",
     description:
       "WBMSG is a WhatsApp-first CRM for small and medium businesses. Manage shared team inboxes, contacts, broadcast campaigns, and automation — all via the official Meta WhatsApp Business API.",
-    sameAs: [],
+    parentOrganization: {
+      "@type": "Organization",
+      name: "Conveys Information Technology",
+      url: "https://conveys.in",
+    },
+    sameAs: ["https://conveys.in"],
   };
 }
 
@@ -38,17 +45,32 @@ export function breadcrumbSchema(
 }
 
 export function articleSchema(art: DocArticle, cat: DocCategory) {
+  const url = `${BASE}/docs/${cat.slug}/${art.slug}`;
   return {
     "@context": "https://schema.org",
     "@type": "Article",
     headline: art.title,
     description: art.description,
-    url: `${BASE}/docs/${cat.slug}/${art.slug}`,
+    url,
+    image: `${BASE}/og-image.png`,
     inLanguage: "en",
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": url,
+    },
+    author: {
+      "@type": "Organization",
+      name: "WBMSG",
+      url: BASE,
+    },
     publisher: {
       "@type": "Organization",
       name: "WBMSG",
       url: BASE,
+      logo: {
+        "@type": "ImageObject",
+        url: `${BASE}/wbmsg_logo.png`,
+      },
     },
     isPartOf: {
       "@type": "WebSite",
@@ -87,6 +109,22 @@ export function webSiteSchema() {
       name: "WBMSG",
       url: BASE,
     },
+  };
+}
+
+export function faqPageSchema(faqs: DocFaq[]) {
+  if (!faqs.length) return null;
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((faq) => ({
+      "@type": "Question",
+      name: faq.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: faq.answer,
+      },
+    })),
   };
 }
 

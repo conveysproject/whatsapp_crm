@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { BLOG_POSTS } from "./blog/data/posts";
 import { LOCATION_SLUGS } from "../lib/locations-data";
 
-const SITE_LAST_UPDATED = new Date("2026-11-29");
+const SITE_LAST_UPDATED = new Date("2026-12-12");
 const LEGAL_LAST_UPDATED = new Date("2024-09-01");
 
 const SERVICE_SLUGS = [
@@ -72,5 +72,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/privacy`, lastModified: LEGAL_LAST_UPDATED, changeFrequency: "yearly", priority: 0.3 },
     { url: `${base}/terms`, lastModified: LEGAL_LAST_UPDATED, changeFrequency: "yearly", priority: 0.3 },
     { url: `${base}/cancellation`, lastModified: LEGAL_LAST_UPDATED, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${base}/data-deletion-status`, lastModified: LEGAL_LAST_UPDATED, changeFrequency: "yearly", priority: 0.2 },
   ];
 }

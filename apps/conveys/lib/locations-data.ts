@@ -17,9 +17,9 @@ export const LOCATIONS: LocationData[] = [
     headline: "Web Development & IT Services Company in London",
     intro:
       "Conveys works with businesses across London and the UK — from early-stage startups in Shoreditch to established enterprises in the City. We deliver web development, mobile apps, cloud infrastructure, and WhatsApp automation with a remote-first team that operates on UK business hours.",
-    metaTitle: "Web Development & IT Services Company in London",
+    metaTitle: "Software & Web Development Company in London | Fixed Pricing",
     metaDescription:
-      "London businesses choose Conveys for web development, mobile apps, cloud infrastructure, and WhatsApp automation. In-house team, fixed pricing, UK-aware delivery.",
+      "London web development, custom Next.js apps, WhatsApp automation & cloud setups — UK business-hour overlap, transparent fixed pricing, and 100% IP ownership.",
     featuredServiceSlugs: [
       "web-development",
       "custom-software-development",
@@ -36,9 +36,9 @@ export const LOCATIONS: LocationData[] = [
     headline: "Web Development & IT Services Company in Manchester",
     intro:
       "Manchester's digital economy is growing fast and Conveys is here to support it. We work with businesses across Greater Manchester on web applications, mobile apps, managed IT services, and WhatsApp chatbot development — all at fixed pricing with a dedicated in-house team.",
-    metaTitle: "Web Development & IT Services Company in Manchester",
+    metaTitle: "Web Development & IT Services in Manchester | Fixed Pricing",
     metaDescription:
-      "Manchester businesses choose Conveys for web development, mobile apps, managed IT, and WhatsApp chatbots. In-house team, fixed pricing, UK timezone delivery.",
+      "Manchester web development, mobile apps, managed IT & WhatsApp chatbots — delivered on UK business hours by an in-house engineering team at fixed pricing.",
     featuredServiceSlugs: [
       "web-development",
       "custom-software-development",
@@ -54,9 +54,9 @@ export const LOCATIONS: LocationData[] = [
     headline: "Web Development & IT Services Company in Birmingham",
     intro:
       "From the Jewellery Quarter to Digbeth, Birmingham's business community is embracing digital. Conveys supports Birmingham businesses with web development, custom software, mobile apps, and managed IT services — delivered by an in-house team at transparent, fixed prices.",
-    metaTitle: "Web Development & IT Services Company in Birmingham",
+    metaTitle: "Web Development & IT Services in Birmingham | Fixed Pricing",
     metaDescription:
-      "Birmingham businesses choose Conveys for web development, custom software, mobile apps, and managed IT services. In-house team, fixed pricing, UK timezone delivery.",
+      "Birmingham custom software, web apps, mobile development & managed IT — fixed pricing, UK business-hour delivery, and 100% IP ownership.",
     featuredServiceSlugs: [
       "web-development",
       "custom-software-development",

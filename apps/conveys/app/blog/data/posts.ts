@@ -24,9 +24,9 @@ export interface BlogPost {
 export const BLOG_POSTS: BlogPost[] = [
   {
     slug: "whatsapp-business-api-india-guide",
-    title: "WhatsApp Business API: Complete Guide for Indian Businesses (2026)",
+    title: "WhatsApp Business API India: Pricing, Approval & Setup Guide (2026)",
     description:
-      "Everything businesses need to know about WhatsApp Business API — how it works, cost, approval process, and how it differs from the WhatsApp Business App.",
+      "2026 guide to WhatsApp Business API pricing in India (INR per conversation), GST/PAN Meta verification checklist, 1–3 week approval timeline, and CRM comparison.",
     publishedAt: "2026-05-10",
     category: "WhatsApp CRM",
     readingTime: "8 min read",
@@ -444,9 +444,9 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: "whatsapp-crm-for-small-business",
-    title: "WhatsApp CRM for Small Business: Complete Guide (2026)",
+    title: "WhatsApp CRM for Small Business: Setup, Features & Pricing (2026)",
     description:
-      "How WhatsApp CRM software works, what features matter, and how small businesses use it to automate conversations, run campaigns, and manage their customer pipeline.",
+      "Complete 2026 guide to WhatsApp CRM for small teams: shared multi-agent inbox setup, Meta Cloud API conversation pricing, broadcast automation, and chatbot flows.",
     publishedAt: "2026-06-09",
     category: "WhatsApp CRM",
     readingTime: "8 min read",

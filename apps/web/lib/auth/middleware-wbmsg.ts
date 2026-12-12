@@ -65,6 +65,10 @@ function pass(req: NextRequest): NextResponse {
 export async function wbmsgMiddleware(req: NextRequest): Promise<NextResponse> {
   const { pathname } = req.nextUrl;
 
+  if (pathname === "/&" || pathname === "/%26" || pathname === "/index.html") {
+    return NextResponse.redirect(new URL("/", req.url), 308);
+  }
+
   // /api/auth and the /api/v1 proxy authenticate themselves.
   if (pathname.startsWith("/api/")) return NextResponse.next();
 
