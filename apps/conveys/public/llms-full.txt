@@ -34,7 +34,7 @@
 
 **Who it's for:** Indian SMBs in retail, real estate, education, healthcare, e-commerce, and any business where customers already communicate on WhatsApp.
 
-**Pricing context:** Meta charges per conversation (a 24-hour window). In India: approximately ₹0.25–0.85 per conversation depending on template category. Our platform subscription is separate.
+**Pricing context:** Meta charges per delivered message (not per 24-hour conversation). In India (+91, ex-GST): marketing ₹0.8631, utility ₹0.1150, domestic authentication ₹0.1150, plus 1,000 free monthly service replies per phone number (then ₹0.1150). Eligible Indian accounts must migrate billing to INR before Dec 31, 2026. Our platform subscription is separate.
 
 **Timeline:** Most clients send their first broadcast within 4–5 weeks of kickoff (includes Meta verification, which takes 1–2 weeks).
 
@@ -46,7 +46,7 @@ Q: What is the difference between WhatsApp Business App and WhatsApp Business AP
 A: The WhatsApp Business App is a free mobile app for small businesses — it supports 1 device, manual replies only, and no bulk messaging. The WhatsApp Business API is a paid, developer-accessible interface that supports automation, bulk broadcasts, multiple agents, and CRM integration.
 
 Q: How much does WhatsApp Business API cost in India?
-A: Meta charges per conversation (a 24-hour messaging window), not per message. In India: marketing templates cost approximately ₹0.85/conversation, utility templates ₹0.25/conversation, and authentication templates ₹0.15/conversation (rates as of 2025). There is no monthly fee from Meta — you pay only for conversations initiated.
+A: Conversation-based pricing was retired in July 2025 in favor of per-message delivery billing. In India (+91, before 18% GST): marketing templates cost ₹0.8631/message, utility templates ₹0.1150/message, domestic authentication ₹0.1150/message, and every phone number gets 1,000 free service replies per month inside a 24-hour window (then ₹0.1150). There is no monthly fee from Meta — you pay only for delivered messages.
 
 Q: Is WhatsApp marketing legal in India?
 A: Yes, provided contacts have opted in to receive messages. WhatsApp requires explicit opt-in before you can send marketing messages. All message templates must be approved by Meta before use. We help you build compliant opt-in flows.
@@ -217,7 +217,7 @@ A: Yes. Before writing code, we run a 2-week discovery phase covering user resea
 - Analytics setup (GA4, Google Search Console)
 - Conversion rate optimisation
 
-**Pricing context:** SEO retainers start at ₹15,000/month. Google Ads management fee is 15–20% of ad spend (minimum ₹20,000/month ad spend). WhatsApp campaign costs depend on Meta's per-conversation pricing (₹0.85/marketing conversation in India).
+**Pricing context:** SEO retainers start at ₹15,000/month. Google Ads management fee is 15–20% of ad spend (minimum ₹20,000/month ad spend). WhatsApp campaign costs depend on Meta's per-message pricing (₹0.8631/marketing message delivered in India, ex-GST).
 
 **Timeline:** SEO results typically appear within 4–6 months for new sites, 6–8 weeks for established sites. Ad campaigns can drive traffic from day one.
 
@@ -232,7 +232,7 @@ Q: What is the difference between WhatsApp Business App and WhatsApp API for mar
 A: The WhatsApp Business App is free but limited — you can only message manually, one conversation at a time, from one device. The WhatsApp Business API supports bulk broadcasts to thousands of opted-in contacts, automation, segmentation, and analytics.
 
 Q: How much does WhatsApp marketing cost per message in India?
-A: Meta charges per conversation (24-hour window), not per message. Marketing template conversations in India cost approximately ₹0.85 each. A campaign to 1,000 contacts costs approximately ₹850 in Meta fees, plus your platform subscription.
+A: Meta bills per delivered message rather than per 24-hour conversation. Marketing template messages in India cost ₹0.8631 each (ex-GST). A broadcast delivered to 1,000 contacts costs approximately ₹863 in Meta fees (plus 18% GST and any CRM platform fee).
 
 Q: Do you manage Google Ads for Indian businesses?
 A: Yes. We manage Google Search, Display, and Performance Max campaigns. Our minimum recommended monthly ad spend is ₹20,000. We charge a management fee of 15–20% of ad spend. We set up conversion tracking in GA4 so you can see cost-per-lead for every campaign.

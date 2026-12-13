@@ -27,6 +27,46 @@ export type ServiceFaq = {
   a: string;
 };
 
+export type ServiceSummary = {
+  slug: string;
+  column: ServiceColumn;
+  title: string;
+  tagline: string;
+};
+
+export const STATIC_SERVICE_SUMMARIES: Record<string, ServiceSummary> = {
+  "web-development": {
+    slug: "web-development",
+    column: "IT Software Consultancy",
+    title: "Web Development",
+    tagline: "Websites That Work as Hard as You Do",
+  },
+  "mobile-app-development": {
+    slug: "mobile-app-development",
+    column: "IT Software Consultancy",
+    title: "Mobile App Development",
+    tagline: "Native Apps Your Users Will Actually Love",
+  },
+  "whatsapp-crm": {
+    slug: "whatsapp-crm",
+    column: "Digital & IT Solutions",
+    title: "WhatsApp CRM & Business API",
+    tagline: "WhatsApp CRM Software for Businesses — Shared Inbox, Automation & Broadcasts",
+  },
+  "ai-solutions": {
+    slug: "ai-solutions",
+    column: "Digital & IT Solutions",
+    title: "AI Solutions & LLM Integration",
+    tagline: "AI That Solves Real Business Problems",
+  },
+  "site-migration": {
+    slug: "site-migration",
+    column: "Cloud Services",
+    title: "Website Migration Services",
+    tagline: "Website Migration Services — Move Without Losing Traffic or SEO",
+  },
+};
+
 export type ServiceData = {
   slug: string;
   column: ServiceColumn;
@@ -266,7 +306,7 @@ export const SERVICES: ServiceData[] = [
       { q: "What is the difference between WhatsApp Business App and WhatsApp Business API?", a: "The WhatsApp Business App is a mobile app for small businesses — one user, one device, no automation. The Business API is a cloud platform that lets you send messages programmatically, integrate with your CRM, run bulk campaigns, and build chatbots. You need the API to do anything at scale." },
       { q: "How long does Meta template approval take?", a: "Marketing templates are reviewed within 24–48 hours. Utility and authentication templates are usually approved within a few hours. We write templates that pass first-time — poorly structured templates can be rejected and require re-submission." },
       { q: "Can I keep my existing WhatsApp Business App number?", a: "Yes, Meta allows migration of a number from the Business App to the API. The process takes 1–2 days and requires a brief offline period for the number. We manage this for you." },
-      { q: "What does Meta charge per message?", a: "Meta charges per conversation (24-hour window), not per message. Rates for India are approximately ₹0.40–0.70 per marketing conversation and ₹0.10–0.15 per utility conversation. We give you a full cost estimate based on your expected volumes before you commit." },
+      { q: "What does Meta charge per message?", a: "Meta charges per delivered message by category and recipient country code (conversation-based pricing was replaced on July 1, 2025). On India's INR rate card (+91), list rates before 18% GST are ₹0.8631 for marketing templates, ₹0.1150 for utility and domestic authentication templates, and 1,000 free monthly service messages per business phone number (then ₹0.1150). Click-to-WhatsApp Ad entry point windows waive template and service fees for up to 7 days. We model your exact expected monthly volume before you commit." },
       { q: "Do you provide ongoing support after setup?", a: "Yes. We monitor delivery rates, handle template re-submissions when Meta policy changes, and are available to add new integrations or chatbot flows. Monthly support retainers start at ₹8,000/month." },
     ],
     relatedSlugs: ["whatsapp-crm", "whatsapp-marketing-automation", "whatsapp-commerce"],
@@ -991,7 +1031,7 @@ export const SERVICES: ServiceData[] = [
     faqs: [
       { q: "Is this different from the WhatsApp Business App?", a: "Yes — completely. The Business App is a mobile app limited to one user and no automation. The API allows programmatic sending, bulk broadcasts, drip sequences, and CRM integration. You need the API to do any kind of marketing at scale." },
       { q: "Can I send promotional messages on WhatsApp?", a: "Yes, since 2021 Meta allows marketing messages via the API. Recipients must have opted in to receive marketing messages from you. Templates must be pre-approved by Meta. Messages outside an active conversation window require a template — free-form messages are only allowed within 24 hours of a user-initiated conversation." },
-      { q: "What are the per-message costs?", a: "Meta charges per conversation (a 24-hour window), not per message. India rates: approximately ₹0.58 per marketing conversation, ₹0.14 per utility conversation, and ₹0 for service conversations (user-initiated). We model your expected monthly cost before you commit." },
+      { q: "What are the per-message costs?", a: "Meta bills per delivered message by category and recipient country rather than per 24-hour conversation. In India (+91), standard list rates before 18% GST are ₹0.8631 per marketing message and ₹0.1150 for utility or domestic authentication templates, plus 1,000 free service replies per phone number each month (₹0.1150 after). Volume tiers apply to utility and authentication templates, and we model your campaign cost upfront." },
       { q: "How do opt-outs work?", a: "When a user replies STOP or blocks your number, we receive a webhook and immediately mark them as opted out. They will never receive another message from you. Violating this is a Meta policy breach and can result in your WABA being banned." },
       { q: "How many contacts can I reach per day?", a: "New WABA accounts start at Tier 1: 1,000 unique conversations per day. This scales to Tier 2 (10,000), Tier 3 (100,000), and Unlimited as you maintain a good quality rating. We manage your quality rating as part of the service." },
     ],
@@ -1516,6 +1556,19 @@ export function getService(slug: string): ServiceData {
   const found = SERVICES.find((s) => s.slug === slug);
   if (!found) throw new Error(`Service not found: ${slug}`);
   return found;
+}
+
+export function getServiceSummary(slug: string): ServiceSummary | null {
+  const found = SERVICES.find((s) => s.slug === slug);
+  if (found) {
+    return {
+      slug: found.slug,
+      column: found.column,
+      title: found.title,
+      tagline: found.tagline,
+    };
+  }
+  return STATIC_SERVICE_SUMMARIES[slug] ?? null;
 }
 
 export const COLUMNS: ServiceColumn[] = [

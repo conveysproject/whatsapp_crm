@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ConveysHeader } from "@/components/conveys-header";
 import { ConveysFooter } from "@/components/conveys-footer";
 import { LOCATIONS } from "@/lib/locations-data";
-import { getService } from "@/lib/services-data";
+import { getServiceSummary } from "@/lib/services-data";
 
 type Props = { params: Promise<{ city: string }> };
 
@@ -38,27 +38,33 @@ export default async function CityPage({ params }: Props): Promise<JSX.Element> 
   if (!location) notFound();
 
   const services = location.featuredServiceSlugs
-    .map((slug) => {
-      try {
-        return getService(slug);
-      } catch {
-        return null;
-      }
-    })
-    .filter(Boolean);
+    .map((slug) => getServiceSummary(slug))
+    .filter((s): s is NonNullable<typeof s> => s !== null);
+
+  const nearbyLocations = location.nearbyLocationSlugs
+    .map((slug) => LOCATIONS.find((l) => l.slug === slug))
+    .filter((l): l is NonNullable<typeof l> => l !== undefined);
 
   const cityFaqs = [
     {
       q: `How does Conveys collaborate with businesses in ${location.city}?`,
-      a: `Our Mumbai engineering team runs structured weekly sprints with staging links, shared Slack/WhatsApp channels, and overlap hours tailored to ${location.city} (${location.country}) business schedules.`,
+      a: `Our Mumbai engineering team works directly with teams in ${location.city} (${location.country}) using weekly sprint demos, shared Slack/WhatsApp channels, and ${location.overlapHours}.`,
     },
     {
       q: `Do ${location.city} clients get fixed pricing and full IP ownership?`,
-      a: `Yes. Every engagement starts with a scoped fixed-price proposal before code begins, and all source code, cloud accounts, and design assets belong 100% to your company in ${location.city}.`,
+      a: `Yes. ${location.commercialModel}. Every deliverable is scoped upfront before engineering starts.`,
+    },
+    {
+      q: `How do you handle regional cloud hosting and data compliance for ${location.city}?`,
+      a: `${location.cloudAndCompliance}. We provision your repositories and cloud environments directly inside accounts your company controls.`,
     },
     {
       q: `What services are most requested in ${location.city}?`,
-      a: `Clients in ${location.city} primarily engage us for ${services.slice(0, 3).map((s) => s?.title).filter(Boolean).join(", ")}, with full post-launch support included.`,
+      a: `Clients in ${location.city} primarily engage us for ${services.slice(0, 4).map((s) => s.title).join(", ")}, plus post-launch support and DevOps maintenance.`,
+    },
+    {
+      q: `Can Conveys migrate an existing website or legacy application for a ${location.city} business?`,
+      a: `Yes. We execute zero-downtime migrations from legacy WordPress, PHP, or single-server hosting to modern Next.js and managed cloud infrastructure while preserving every URL with strict 301 SEO redirects.`,
     },
   ];
 
@@ -69,8 +75,12 @@ export default async function CityPage({ params }: Props): Promise<JSX.Element> 
         "@type": "Service",
         "@id": `https://conveys.in/locations/${location.slug}#service`,
         name: location.headline,
+        serviceType: services.map((s) => s.title),
         provider: { "@id": "https://conveys.in/#organization" },
-        areaServed: { "@type": "City", name: location.city },
+        areaServed: [
+          { "@type": "City", name: location.city },
+          { "@type": "Country", name: location.country },
+        ],
         description: location.metaDescription,
         url: `https://conveys.in/locations/${location.slug}`,
       },
@@ -156,6 +166,35 @@ export default async function CityPage({ params }: Props): Promise<JSX.Element> 
           </div>
         </section>
 
+        {/* Regional Delivery Standards */}
+        <section className="border-b border-slate-100 bg-slate-50 py-14">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
+              How We Deliver for {location.city} Teams
+            </h2>
+            <div className="mt-6 grid gap-5 md:grid-cols-3">
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-brand-cobalt">
+                  Timezone Overlap
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-slate-700">{location.overlapHours}</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-brand-cobalt">
+                  Cloud &amp; Data Residency
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-slate-700">{location.cloudAndCompliance}</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-brand-cobalt">
+                  Commercial &amp; IP Terms
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-slate-700">{location.commercialModel}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Featured Services */}
         <section className="bg-white py-20">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
@@ -166,52 +205,93 @@ export default async function CityPage({ params }: Props): Promise<JSX.Element> 
               Our Services in {location.city}
             </h2>
             <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {services.map(
-                (service) =>
-                  service && (
-                    <Link
-                      key={service.slug}
-                      href={`/services/${service.slug}`}
-                      className="group rounded-2xl border border-slate-200 bg-slate-50/70 p-6 shadow-card transition hover:-translate-y-0.5 hover:border-brand-cobalt hover:bg-white hover:shadow-elevated"
-                    >
-                      <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-brand-cobalt">
-                        {service.column}
-                      </p>
-                      <p className="mt-2 text-lg font-bold text-slate-900 group-hover:text-brand-cobalt">
-                        {service.title}
-                      </p>
-                      <p className="mt-2 line-clamp-2 text-sm text-slate-600">
-                        {service.tagline}
-                      </p>
-                      <span className="mt-4 inline-block text-xs font-bold text-brand-cobalt">Explore service →</span>
-                    </Link>
-                  ),
-              )}
+              {services.map((service) => (
+                <Link
+                  key={service.slug}
+                  href={`/services/${service.slug}`}
+                  className="group rounded-2xl border border-slate-200 bg-slate-50/70 p-6 shadow-card transition hover:-translate-y-0.5 hover:border-brand-cobalt hover:bg-white hover:shadow-elevated"
+                >
+                  <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-brand-cobalt">
+                    {service.column}
+                  </p>
+                  <p className="mt-2 text-lg font-bold text-slate-900 group-hover:text-brand-cobalt">
+                    {service.title}
+                  </p>
+                  <p className="mt-2 line-clamp-2 text-sm text-slate-600">
+                    {service.tagline}
+                  </p>
+                  <span className="mt-4 inline-block text-xs font-bold text-brand-cobalt">Explore service →</span>
+                </Link>
+              ))}
             </div>
           </div>
         </section>
 
-        {/* Why Conveys + How We Deliver */}
+        {/* City Use Cases + Why Conveys */}
         <section className="border-y border-slate-100 bg-slate-50 py-16">
-          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-            <h2 className="text-2xl font-extrabold text-slate-900">
-              Why Businesses in {location.city} Choose Conveys
-            </h2>
-            <ul className="mt-6 space-y-3">
-              {[
-                "In-house team only — no outsourcing, no handoffs to unknown subcontractors",
-                "Fixed pricing — you know the total cost before we start",
-                "You own the IP — all code, designs, and documentation are yours at completion",
-                `Timezone-aligned collaboration for ${location.city} teams with weekly staging demos`,
-              ].map((point) => (
-                <li key={point} className="flex items-start gap-3 rounded-xl border border-slate-200/80 bg-white p-4">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700">
-                    ✓
-                  </span>
-                  <span className="text-sm font-medium text-slate-700">{point}</span>
-                </li>
-              ))}
-            </ul>
+          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+            <div className="grid gap-10 lg:grid-cols-2">
+              <div>
+                <h2 className="text-2xl font-extrabold text-slate-900">
+                  Core Builds for {location.city} Companies
+                </h2>
+                <ul className="mt-6 space-y-3">
+                  {location.useCases.map((item) => (
+                    <li key={item} className="flex items-start gap-3 rounded-xl border border-slate-200/80 bg-white p-4">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-brand-cobalt">
+                        →
+                      </span>
+                      <span className="text-sm font-medium text-slate-700">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div>
+                <h2 className="text-2xl font-extrabold text-slate-900">
+                  Why Businesses in {location.city} Choose Conveys
+                </h2>
+                <ul className="mt-6 space-y-3">
+                  {[
+                    "In-house team only — zero subcontracting or unknown freelance handoffs",
+                    "Fixed pricing — full cost and milestone schedule agreed before kickoff",
+                    "100% IP ownership — source code, designs, and cloud accounts stay in your name",
+                    `Direct engineer overlap for ${location.city} teams with weekly staging demos`,
+                  ].map((point) => (
+                    <li key={point} className="flex items-start gap-3 rounded-xl border border-slate-200/80 bg-white p-4">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700">
+                        ✓
+                      </span>
+                      <span className="text-sm font-medium text-slate-700">{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-6">
+              <p className="font-mono text-xs font-semibold uppercase tracking-wider text-brand-cobalt">
+                Related Services &amp; Planning Guides
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {[
+                  { href: "/services/whatsapp-crm", label: "WhatsApp CRM & Business API" },
+                  { href: "/services/site-migration", label: "Zero-Downtime Site Migration" },
+                  { href: "/services/saas-product-development", label: "SaaS & MVP Engineering" },
+                  { href: "/blog/web-development-company-india-how-to-choose", label: "How to Choose a Dev Partner" },
+                  { href: "/blog/whatsapp-crm-for-small-business", label: "WhatsApp CRM Guide" },
+                  { href: "/portfolio", label: "View Shipped Work" },
+                ].map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    className="rounded-full border border-slate-200 bg-slate-50 px-4 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-cobalt hover:bg-white hover:text-brand-cobalt"
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
 
@@ -234,6 +314,31 @@ export default async function CityPage({ params }: Props): Promise<JSX.Element> 
                 </details>
               ))}
             </div>
+
+            {nearbyLocations.length > 0 && (
+              <div className="mt-10 border-t border-slate-200 pt-8">
+                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Other Delivery Regions
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {nearbyLocations.map((loc) => (
+                    <Link
+                      key={loc.slug}
+                      href={`/locations/${loc.slug}`}
+                      className="rounded-full border border-slate-200 bg-slate-50 px-4 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-cobalt hover:text-brand-cobalt"
+                    >
+                      {loc.city}, {loc.country}
+                    </Link>
+                  ))}
+                  <Link
+                    href="/locations"
+                    className="rounded-full bg-blue-50 px-4 py-1.5 text-xs font-bold text-brand-cobalt hover:bg-blue-100"
+                  >
+                    All 10 Global Locations →
+                  </Link>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 

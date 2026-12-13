@@ -114,7 +114,7 @@ const DATA: ServiceData = {
     },
     {
       q: "How much does it cost to send WhatsApp messages?",
-      a: "Meta charges per conversation (a 24-hour window), not per message. Rates vary by country — typically $0.003–$0.09 USD per conversation depending on category (marketing, utility, or authentication). Our platform subscription fee is separate from these Meta charges.",
+      a: "Meta charges per delivered message by category and recipient country code (conversation-based pricing ended on July 1, 2025). On India's INR rate card (+91), marketing templates are ₹0.8631, utility and domestic authentication templates are ₹0.1150, and each business phone number includes 1,000 free monthly service replies inside the 24-hour window (₹0.1150 after), plus 18% GST. International markets typically run $0.002–$0.09 USD per message, and our platform fee is separate with zero markup.",
     },
     {
       q: "Can I import my existing customer contacts?",

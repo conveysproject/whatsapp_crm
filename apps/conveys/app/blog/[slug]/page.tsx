@@ -77,6 +77,7 @@ export async function generateMetadata({
       url,
       type: "article",
       publishedTime: post.publishedAt,
+      modifiedTime: post.updatedAt ?? post.publishedAt,
       images: [{ url: cover.src, width: 1280, height: 720, alt: cover.alt }],
     },
   };
@@ -117,6 +118,38 @@ function renderSection(section: BlogSection, index: number): JSX.Element {
           ))}
         </ul>
       );
+    case "table":
+      return (
+        <div key={index} className="mt-5 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <table className="w-full border-collapse text-left text-sm">
+            {section.headers && section.headers.length > 0 && (
+              <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-600">
+                <tr>
+                  {section.headers.map((header, hi) => (
+                    <th key={hi} className="border-b border-slate-200 px-4 py-3">
+                      {header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+            )}
+            <tbody className="divide-y divide-slate-100">
+              {(section.rows ?? []).map((row, ri) => (
+                <tr key={ri} className="hover:bg-slate-50/60">
+                  {row.map((cell, ci) => (
+                    <td
+                      key={ci}
+                      className={`px-4 py-3 align-top text-slate-700 ${ci === 0 ? "font-semibold text-slate-900" : ""}`}
+                    >
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
   }
 }
 
@@ -136,7 +169,17 @@ export default async function BlogPostPage({
     .filter((s): s is { type: "h2"; text: string } => s.type === "h2" && Boolean(s.text))
     .map((s) => ({ text: s.text, id: slugifyHeading(s.text) }));
 
-  const relatedPosts = BLOG_POSTS.filter((p) => p.slug !== post.slug).slice(0, 2);
+  const otherPosts = BLOG_POSTS.filter((p) => p.slug !== post.slug);
+  const sameCategory = otherPosts.filter((p) => p.category === post.category);
+  const relatedPosts = [
+    ...sameCategory,
+    ...otherPosts.filter((p) => p.category !== post.category),
+  ].slice(0, 2);
+  const whatsappGuideLinks = [
+    { href: "/blog/whatsapp-business-api-india-guide", label: "WhatsApp API pricing guide" },
+    { href: "/blog/whatsapp-crm-for-small-business", label: "WhatsApp CRM guide" },
+    { href: "/blog/whatsapp-chatbot-development-guide", label: "WhatsApp chatbot development guide" },
+  ].filter((item) => item.href !== `/blog/${post.slug}`);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -149,7 +192,7 @@ export default async function BlogPostPage({
         image: `https://conveys.in${cover.src}`,
         url,
         datePublished: post.publishedAt,
-        dateModified: post.publishedAt,
+        dateModified: post.updatedAt ?? post.publishedAt,
         author: {
           "@type": "Organization",
           "@id": "https://conveys.in/#organization",
@@ -183,6 +226,14 @@ export default async function BlogPostPage({
     month: "long",
     day: "numeric",
   });
+  const formattedUpdated =
+    post.updatedAt && post.updatedAt !== post.publishedAt
+      ? new Date(post.updatedAt).toLocaleDateString("en-IN", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        })
+      : null;
 
   return (
     <>
@@ -211,7 +262,8 @@ export default async function BlogPostPage({
               {post.title}
             </h1>
             <p className="mt-4 font-mono text-xs text-slate-300">
-              {formattedDate} · {post.readingTime} · By Conveys Information Technology
+              {formattedDate}
+              {formattedUpdated ? ` · Updated ${formattedUpdated}` : ""} · {post.readingTime} · By Conveys Information Technology
             </p>
 
             <div className="mt-8 overflow-hidden rounded-2xl border border-white/15 bg-slate-900 shadow-elevated">
@@ -279,9 +331,9 @@ export default async function BlogPostPage({
           {/* Contextual Service CTA & WhatsApp links */}
           {post.slug.includes("whatsapp") ? (
             <aside className="mt-12 rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
-              <p className="font-bold text-slate-900">Looking for WhatsApp CRM software?</p>
+              <p className="font-bold text-slate-900">Ready to deploy WhatsApp Business API or CRM?</p>
               <p className="mt-2 text-sm leading-relaxed text-slate-700">
-                See our{" "}
+                Explore our{" "}
                 <Link href="/services/whatsapp-crm" className="font-semibold text-emerald-700 hover:underline">
                   WhatsApp CRM software
                 </Link>
@@ -292,17 +344,31 @@ export default async function BlogPostPage({
                 , or{" "}
                 <Link href="/services/whatsapp-marketing-automation" className="font-semibold text-emerald-700 hover:underline">
                   broadcast automation services
-                </Link>{" "}
-                — and explore our{" "}
-                <Link href="/blog/whatsapp-business-api-india-guide" className="font-semibold text-emerald-700 hover:underline">
-                  WhatsApp API pricing guide
-                </Link>{" "}
-                or{" "}
-                <Link href="/blog/whatsapp-crm-for-small-business" className="font-semibold text-emerald-700 hover:underline">
-                  WhatsApp CRM guide
                 </Link>
+                {whatsappGuideLinks.length > 0 && (
+                  <>
+                    {" "}
+                    — or read{" "}
+                    {whatsappGuideLinks.map((guide, gi) => (
+                      <span key={guide.href}>
+                        {gi > 0 ? " and " : ""}
+                        <Link href={guide.href} className="font-semibold text-emerald-700 hover:underline">
+                          {guide.label}
+                        </Link>
+                      </span>
+                    ))}
+                  </>
+                )}
                 .
               </p>
+              <div className="mt-4">
+                <Link
+                  href="/#contact"
+                  className="inline-flex items-center rounded-full bg-emerald-700 px-5 py-2 text-xs font-bold text-white transition hover:bg-emerald-800"
+                >
+                  Get a Free WABA &amp; CRM Quote →
+                </Link>
+              </div>
             </aside>
           ) : (
             <aside className="mt-12 rounded-2xl border border-blue-200 bg-blue-50/70 p-6">

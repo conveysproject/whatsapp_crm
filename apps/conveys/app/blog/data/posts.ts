@@ -1,7 +1,9 @@
 export interface BlogSection {
-  type: "h2" | "h3" | "p" | "ul"
+  type: "h2" | "h3" | "p" | "ul" | "table"
   text?: string
   items?: string[]
+  headers?: string[]
+  rows?: string[][]
 }
 
 export interface BlogFaq {
@@ -14,6 +16,7 @@ export interface BlogPost {
   title: string
   description: string
   publishedAt: string
+  updatedAt?: string
   category: string
   readingTime: string
   intro: string
@@ -24,48 +27,63 @@ export interface BlogPost {
 export const BLOG_POSTS: BlogPost[] = [
   {
     slug: "whatsapp-business-api-india-guide",
-    title: "WhatsApp Business API India: Pricing, Approval & Setup Guide (2026)",
+    title: "WhatsApp Business API India: Pricing & Setup (2026)",
     description:
-      "2026 guide to WhatsApp Business API pricing in India (INR per conversation), GST/PAN Meta verification checklist, 1–3 week approval timeline, and CRM comparison.",
+      "Meta WhatsApp Business API pricing in India (₹0.86 marketing, ₹0.115 utility/OTP, 1,000 free service replies/mo), Dec 31 INR billing rule & KYC setup steps.",
     publishedAt: "2026-05-10",
+    updatedAt: "2026-12-13",
     category: "WhatsApp CRM",
-    readingTime: "8 min read",
+    readingTime: "9 min read",
     intro:
-      "WhatsApp has over 2 billion active users worldwide — and over 500 million in India alone. For businesses across markets, it has become the primary channel for customer communication, replacing phone calls and SMS. WhatsApp Business API takes this a step further, turning WhatsApp into a fully automated, scalable business platform. Here is everything you need to know.",
+      "WhatsApp reaches over 500 million users in India alone. With Meta's per-message pricing and October 2026 service message updates, choosing between the free Business App and the WhatsApp Cloud API comes down to cost per delivered message, automation scale, and compliance. Here is the complete late-2026 guide for Indian businesses.",
     sections: [
       { type: "h2", text: "What Is WhatsApp Business API?" },
-      { type: "p", text: "WhatsApp Business API (now officially called WhatsApp Cloud API) is a developer-accessible interface that allows businesses to send and receive WhatsApp messages programmatically. Unlike the free WhatsApp Business App — which is a mobile app you install on your phone — the API connects to your CRM, website, or custom software to automate conversations at scale." },
-      { type: "p", text: "Meta (which owns WhatsApp) provides the API. You access it either directly through Meta's Cloud API or through a Business Solution Provider (BSP). The API supports text, images, documents, videos, interactive buttons, and list messages." },
-      { type: "h2", text: "WhatsApp Business App vs WhatsApp Business API — Key Differences" },
-      { type: "ul", items: [
-        "Business App: Free, mobile-only, manual replies, 1 device, no bulk messaging, no automation",
-        "Business API: Paid (Meta charges per conversation), multi-device, supports automation and chatbots, supports bulk broadcasts, integrates with CRMs",
-        "Business App: Limited to 256 contacts in broadcast lists, and recipients must have saved your number",
-        "Business API: Broadcast to unlimited opted-in contacts without them saving your number",
-        "Business App: No analytics beyond basic message counts",
-        "Business API: Full analytics — delivery rates, read rates, reply rates, campaign ROI",
-      ]},
+      { type: "p", text: "WhatsApp Business API (now officially called the WhatsApp Business Platform / Cloud API) is a developer-accessible interface that lets your software send and receive WhatsApp messages programmatically. Unlike the free WhatsApp Business App — a mobile app installed on one primary phone — the Cloud API connects to your CRM, e-commerce store, or custom backend to power shared team inboxes, OTPs, and chatbots." },
+      { type: "p", text: "Meta hosts the Cloud API infrastructure directly, so you can integrate directly or use a CRM / Business Solution Provider (BSP). Every delivered message uses either a pre-approved Template message (to proactively reach opted-in contacts) or a Non-template message (to reply inside an open 24-hour customer service window)." },
+      { type: "h2", text: "WhatsApp Business App vs WhatsApp Cloud API (2026)" },
+      {
+        type: "table",
+        headers: ["Criteria", "WhatsApp Business App", "WhatsApp Cloud API"],
+        rows: [
+          ["Cost model", "Free app", "Pay per delivered message (plus CRM software if used)"],
+          ["Team access", "Single phone + linked devices", "Unlimited agents via shared web/mobile inbox"],
+          ["Broadcast limits", "Max 256 contacts (must save your number)", "Unlimited opted-in contacts; no number-save needed"],
+          ["Automation & AI", "Basic greeting/away replies only", "Webhook chatbots, CRM pipelines, AI & OTP APIs"],
+          ["Analytics & webhooks", "Basic sent/read counts", "Real-time delivery, read, pricing & failure webhooks"],
+        ],
+      },
       { type: "h2", text: "How Much Does WhatsApp Business API Cost in India?" },
-      { type: "p", text: "Meta does not charge a monthly subscription fee. Instead, they charge per conversation — a 24-hour messaging window that starts when the first message in an exchange is delivered. Rates in India as of 2025:" },
+      { type: "p", text: "Conversation-based pricing was deprecated on July 1, 2025. Meta now charges on a per-message delivered basis — failed or undelivered messages cost ₹0, and inbound messages sent by customers to your business are always free." },
+      {
+        type: "table",
+        headers: ["Category (India +91)", "What It Covers", "Meta List Rate (ex-GST)", "Billing Rules"],
+        rows: [
+          ["Marketing (Template)", "Promotions, offers, cart reminders", "₹0.8631 / delivered msg", "Charged per delivery outside FEP window"],
+          ["Utility (Template)", "Order updates, invoices, reminders", "₹0.1150 / delivered msg", "Volume tiers apply; in-window templates billed since Oct 1, 2026"],
+          ["Authentication (Template)", "Login OTPs & identity checks", "₹0.1150 / delivered msg", "Domestic +91 sender rate; cross-border auth-int'l higher"],
+          ["Service (Non-template)", "Human agent or 3rd-party bot replies", "₹0.00 (first 1,000/mo), then ₹0.1150", "1,000 free replies/mo per phone number in 24h window"],
+          ["Meta Business Agent", "Meta Business Agent AI responses", "~$2.00 USD / 1M tokens (~4–5¢/msg)", "Per-token global rate; no free tier"],
+        ],
+      },
       { type: "ul", items: [
-        "Marketing conversations: ₹0.85 per conversation (promotional messages, offers, campaigns)",
-        "Utility conversations: ₹0.25 per conversation (order updates, payment confirmations, appointment reminders)",
-        "Authentication conversations: ₹0.15 per conversation (OTPs, verification codes)",
-        "Service conversations: ₹0.00 per conversation (customer-initiated messages, free within 24-hour window)",
-        "First 1,000 conversations per month are free (service conversations only)",
+        "Taxes & platform fees: 18% GST applies to Meta invoices in India, and any third-party CRM or BSP fee sits separately from Meta's per-message rates (choose 0% markup providers or direct Cloud API billing where possible).",
+        "Click-to-WhatsApp Ad Free Entry Point (up to 7 days): When a customer clicks a Click-to-WhatsApp Ad on mobile and you reply within 24 hours, Marketing, Utility, Authentication, and Service messages stay free for up to 7 days (Meta Business Agent remains billed).",
+        "Service tier & payment method rule (Oct 1, 2026): Each business phone number gets 1,000 free delivered service messages per month (no rollover). Once exceeded, Meta requires an active payment method in Billing Hub to continue delivering service replies.",
+        "CRM / middleware software cost: Third-party shared inboxes or custom Cloud API setups typically range from ₹2,000–₹15,000/month depending on seats, chatbots, and integrations.",
       ]},
-      { type: "p", text: "In addition to Meta's fees, you pay for the platform or software that connects to the API — either a third-party tool or a custom-built system. These typically range from ₹2,000–₹15,000/month depending on features and contact volume." },
+      { type: "h2", text: "India INR Billing Deadline (Before December 31, 2026)" },
+      { type: "p", text: "India billing localization launched on January 1, 2026. If your Meta Business Portfolio's Sold-To country is India, Meta requires all eligible Messaging accounts to be migrated to INR currency by December 31, 2026 (via Billing Hub or Meta's Currency Migration API). Starting January 1, 2027, Meta will stop delivering messages from non-INR Messaging accounts of eligible Indian entities, while domestic INR rate cards for India numbers remain unchanged." },
       { type: "h2", text: "How to Get WhatsApp Business API Approval in India" },
-      { type: "p", text: "The approval process involves Meta verifying that your business is legitimate. Here are the steps:" },
+      { type: "p", text: "The approval process verifies that your business entity and phone number are legitimate. Follow these steps:" },
       { type: "ul", items: [
-        "Step 1: Create a Meta Business Manager account at business.facebook.com",
-        "Step 2: Verify your business — upload GST certificate, PAN card, or other business registration documents",
-        "Step 3: Create a WhatsApp Business Account (WABA) within Business Manager",
-        "Step 4: Register a phone number (must be a number not already on WhatsApp)",
-        "Step 5: Submit message templates for Meta approval (marketing templates: 24–48 hours; utility templates: a few minutes)",
-        "Step 6: Configure webhooks to receive incoming messages",
+        "Step 1: Create or audit your Meta Business Manager portfolio at business.facebook.com",
+        "Step 2: Complete business verification — submit GST certificate, Company PAN, incorporation certificate, and matching utility/bank proof",
+        "Step 3: Provision a WhatsApp Business Account (WABA) in INR currency and add a valid Billing Hub payment method",
+        "Step 4: Register a dedicated phone number (or cleanly unlink an existing WhatsApp Business App number before porting)",
+        "Step 5: Submit message templates (marketing templates: 24–48 hours; utility & OTP templates: usually a few minutes to hours)",
+        "Step 6: Connect your backend webhook endpoints to handle inbound messages, delivery statuses, and opt-outs",
       ]},
-      { type: "p", text: "The entire process typically takes 1–3 weeks. The longest part is Meta's business verification, which can take 5–10 business days if your business information doesn't match Meta's third-party verification sources." },
+      { type: "p", text: "Most Indian companies complete full onboarding in 1–3 weeks, depending primarily on whether legal entity documents match Meta's verification records." },
       { type: "h2", text: "Who Should Use WhatsApp Business API?" },
       { type: "ul", items: [
         "E-commerce businesses sending order confirmations, shipping updates, and delivery notifications",
@@ -87,11 +105,11 @@ export const BLOG_POSTS: BlogPost[] = [
       ]},
     ],
     faqs: [
-      { question: "How is WhatsApp Business API different from the regular WhatsApp Business App?", answer: "The WhatsApp Business App is a free mobile app for small businesses — it supports manual replies only, one device, and broadcast lists limited to 256 contacts who must have your number saved. The WhatsApp Business API is a developer interface that supports automation, unlimited broadcasts to opted-in contacts, multiple agents, CRM integration, and detailed analytics. The API requires a registered business and Meta approval." },
-      { question: "How long does WhatsApp Business API approval take in India?", answer: "The full process typically takes 1–3 weeks. Meta's business verification takes 5–10 business days. Phone number registration is instant. Message template approval takes 24–48 hours for marketing templates and a few minutes for utility templates. Having your GST certificate, company PAN, and a verified business address ready speeds up the process." },
-      { question: "Can I use my existing phone number for WhatsApp Business API?", answer: "You can port a number, but it must first be removed from any existing WhatsApp account (personal or Business App). The number cannot be actively used on WhatsApp while you register it for the API. Most businesses use a dedicated landline or a new mobile number for the API to avoid disrupting existing WhatsApp conversations." },
-      { question: "What happens if WhatsApp bans my number?", answer: "WhatsApp can suspend numbers that violate their Business Messaging Policy — typically from sending messages to contacts who haven't opted in, using spammy content, or exceeding message frequency limits. To avoid this: always collect explicit opt-in, use Meta-approved templates, maintain a high Quality Rating in your WhatsApp Manager dashboard, and honour opt-out requests immediately." },
-      { question: "Do customers need to save my number to receive WhatsApp broadcasts?", answer: "No — unlike the WhatsApp Business App broadcast feature (which requires contacts to save your number), the WhatsApp Business API can send messages to any opted-in number without them saving your contact. However, contacts must have explicitly opted in to receive messages from your business. Opt-in can be collected via your website, offline forms, or other channels." },
+      { question: "How much does WhatsApp Business API cost per message in India?", answer: "Under Meta's per-message pricing (effective July 2025 with October 2026 service updates), Indian list rates before 18% GST are ₹0.8631 per delivered marketing template and ₹0.1150 per delivered utility or domestic authentication template. Every phone number receives 1,000 free non-template service replies per month inside a 24-hour window (₹0.1150 after), and you pay ₹0 when a message is not delivered or when initiated via eligible Click-to-WhatsApp Ad free entry windows." },
+      { question: "How is WhatsApp Business API different from the regular WhatsApp Business App?", answer: "The WhatsApp Business App is a free mobile app for small businesses — it supports manual replies on limited linked devices and broadcast lists capped at 256 contacts who saved your number. The WhatsApp Cloud API enables unlimited team agents in a shared CRM inbox, automated broadcasts to any opted-in contact without number saving, transactional webhooks, and chatbots." },
+      { question: "How long does WhatsApp Business API approval take in India?", answer: "Full onboarding typically takes 1–3 weeks. Meta business verification takes 5–10 business days with matching GST certificate, PAN card, and address records. Phone number registration is quick, utility/authentication templates are reviewed rapidly, and marketing templates usually take 24–48 hours." },
+      { question: "Why must Indian WhatsApp API accounts switch to INR before Dec 31, 2026?", answer: "Meta launched India billing localization in January 2026. Eligible businesses whose Sold-To country is India must migrate their Messaging accounts to INR billing by December 31, 2026 — starting January 1, 2027, Meta stops delivering messages on non-INR accounts for eligible India entities." },
+      { question: "Can I use my existing phone number and avoid getting banned?", answer: "Yes, you can migrate an existing number after removing it from the regular WhatsApp/Business App. To protect your number from blocks or suspension, always capture explicit WhatsApp opt-in, send Meta-approved templates, monitor Quality Rating in WhatsApp Manager, and process STOP/opt-out webhooks immediately." },
     ],
   },
 
@@ -393,8 +411,8 @@ export const BLOG_POSTS: BlogPost[] = [
       { type: "h2", text: "Cost Comparison" },
       { type: "ul", items: [
         "Email: ₹0.01–₹0.10 per email sent (Mailchimp, Brevo pricing); bulk email to 10,000 contacts costs ₹100–₹1,000",
-        "WhatsApp marketing conversation: ₹0.85 per 24-hour conversation window in India (Meta pricing)",
-        "WhatsApp campaign to 10,000 contacts: ₹8,500 in Meta fees alone",
+        "WhatsApp marketing template: ₹0.8631 per delivered message in India (Meta per-message pricing, ex-GST; conversation-based pricing was replaced in July 2025)",
+        "WhatsApp broadcast to 10,000 delivered contacts: ~₹8,631 in Meta fees plus 18% GST",
         "Email wins on pure cost-per-reach for large lists",
         "WhatsApp wins on cost-per-response — 10x+ higher response rates justify the higher send cost for conversion-focused campaigns",
       ]},
@@ -446,8 +464,9 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "whatsapp-crm-for-small-business",
     title: "WhatsApp CRM for Small Business: Setup, Features & Pricing (2026)",
     description:
-      "Complete 2026 guide to WhatsApp CRM for small teams: shared multi-agent inbox setup, Meta Cloud API conversation pricing, broadcast automation, and chatbot flows.",
+      "Complete 2026 guide to WhatsApp CRM for small teams: shared multi-agent inbox setup, Meta per-message API pricing, broadcast automation, and chatbot flows.",
     publishedAt: "2026-06-09",
+    updatedAt: "2026-12-13",
     category: "WhatsApp CRM",
     readingTime: "8 min read",
     intro:
@@ -481,9 +500,9 @@ export const BLOG_POSTS: BlogPost[] = [
       ]},
       { type: "h2", text: "WhatsApp CRM Pricing" },
       { type: "ul", items: [
-        "Meta charges per conversation (24-hour window): marketing $0.01–0.09, utility $0.003–0.01, authentication $0.002–0.008 — varies by country",
-        "WhatsApp CRM software: typically $30–200/month for small teams; enterprise platforms can reach $500+/month",
-        "Total monthly cost for 1,000 marketing conversations: $10–90 in Meta fees + $30–50 for the CRM platform",
+        "Meta bills per delivered message by category and recipient country: marketing ~$0.01–0.09, utility & authentication ~$0.002–0.015; first 1,000 service replies/month per phone number are free",
+        "WhatsApp CRM software: typically $30–200/month for small teams; 0% Meta markup platforms avoid extra per-message surcharges",
+        "Total monthly cost for 1,000 marketing deliveries: $10–90 in Meta fees + CRM platform fee",
         "Most businesses find WhatsApp CRM 3–5× more cost-effective than email when measured by cost per reply",
       ]},
       { type: "h2", text: "How to Get Started" },

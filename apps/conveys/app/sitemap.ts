@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { BLOG_POSTS } from "./blog/data/posts";
 import { LOCATION_SLUGS } from "../lib/locations-data";
 
-const SITE_LAST_UPDATED = new Date("2026-12-12");
+const SITE_LAST_UPDATED = new Date("2026-12-13");
 const LEGAL_LAST_UPDATED = new Date("2024-09-01");
 
 const SERVICE_SLUGS = [
@@ -58,7 +58,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/blog`, lastModified: SITE_LAST_UPDATED, changeFrequency: "weekly", priority: 0.7 },
     ...BLOG_POSTS.map((post) => ({
       url: `${base}/blog/${post.slug}`,
-      lastModified: new Date(post.publishedAt),
+      lastModified: new Date(post.updatedAt ?? post.publishedAt),
       changeFrequency: "monthly" as const,
       priority: 0.7,
     })),

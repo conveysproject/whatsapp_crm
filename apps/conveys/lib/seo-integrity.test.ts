@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { SERVICES, SERVICE_NAV } from "./services-data";
+import { SERVICES, SERVICE_NAV, getServiceSummary } from "./services-data";
 import { LOCATIONS } from "./locations-data";
 import { BLOG_POSTS } from "../app/blog/data/posts";
 import { getBlogCover } from "./blog-media";
@@ -71,6 +71,21 @@ describe("SEO & asset integrity", () => {
     for (const entry of entries) {
       expect(entry.url).toMatch(/^https:\/\/conveys\.in(\/|$)/);
       expect(entry.url).not.toMatch(/\/$/);
+    }
+  });
+
+  it("every location resolves all featuredServiceSlugs and nearbyLocationSlugs cleanly", () => {
+    const locationSlugs = new Set(LOCATIONS.map((l) => l.slug));
+    for (const l of LOCATIONS) {
+      expect(l.metaTitle.length, `long location metaTitle: ${l.slug}`).toBeLessThanOrEqual(55);
+      expect(l.featuredServiceSlugs.length, `location ${l.slug} services`).toBeGreaterThanOrEqual(5);
+      for (const sSlug of l.featuredServiceSlugs) {
+        const resolved = getServiceSummary(sSlug);
+        expect(resolved, `location ${l.slug} failed to resolve featuredServiceSlug: ${sSlug}`).not.toBeNull();
+      }
+      for (const nearby of l.nearbyLocationSlugs) {
+        expect(locationSlugs.has(nearby), `location ${l.slug} unknown nearby slug: ${nearby}`).toBe(true);
+      }
     }
   });
 
