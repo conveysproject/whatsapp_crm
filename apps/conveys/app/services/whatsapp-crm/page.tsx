@@ -126,7 +126,7 @@ const DATA: ServiceData = {
     },
     {
       q: "How many messages can I send per day?",
-      a: "WhatsApp uses a phone number tier system. New numbers start at 250 conversations/day and can scale to 1,000 → 10,000 → 100,000/day based on message volume and quality ratings. We help you scale quickly by maintaining a high message quality score.",
+      a: "Meta manages outbound limits at the Business Portfolio level (unique users reached per 24-hour rolling window). Portfolios start at 250, expand to 2,000 once Meta Business Verification (or quality delivery milestones) finishes, and automatically scale through 10,000 → 100,000 → Unlimited with a healthy quality rating.",
     },
     {
       q: "Can you automate lead follow-ups and connect WhatsApp CRM to our website or store?",

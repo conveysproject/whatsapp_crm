@@ -52,7 +52,7 @@ Q: Is WhatsApp marketing legal in India?
 A: Yes, provided contacts have opted in to receive messages. WhatsApp requires explicit opt-in before you can send marketing messages. All message templates must be approved by Meta before use. We help you build compliant opt-in flows.
 
 Q: How many messages can I send per day on WhatsApp API?
-A: WhatsApp uses a messaging tier system. New numbers start at 250 conversations/day and scale to 1,000 → 10,000 → 100,000/day based on volume and quality rating. We help you scale tiers by maintaining high message quality scores.
+A: Meta manages messaging limits at the Business Portfolio level (shared across all phone numbers in the portfolio). Portfolios start at 250 unique users per 24-hour rolling window, expand to 2,000 upon Business Verification or 2,000 high-quality template deliveries in 30 days, and scale automatically through 10,000 → 100,000 → Unlimited. We help you scale tiers by maintaining a high quality rating.
 
 ---
 
