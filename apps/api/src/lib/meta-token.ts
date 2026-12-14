@@ -3,6 +3,16 @@ import { prisma } from "./prisma.js";
 
 const WA_GRAPH = "https://graph.facebook.com/v25.0";
 const SHORT_LIVED_THRESHOLD_SEC = 45 * 86_400; // < 45 days triggers long-lived fb_exchange_token
+const RENEW_WINDOW_MS = 20 * 86_400 * 1000; // Proactively exchange active expiring tokens <= 20d before expiry
+const CHECK_COOLDOWN_MS = 6 * 3_600 * 1000; // Throttle background token inspection to once every 6h per org
+
+const inFlightRefreshes = new Map<string, Promise<string | undefined>>();
+const recentChecks = new Map<string, number>();
+
+export function resetTokenRefreshCacheForTests(): void {
+  inFlightRefreshes.clear();
+  recentChecks.clear();
+}
 
 export interface InspectedMetaToken {
   type: string | null;
@@ -214,4 +224,137 @@ export async function clearTokenAuthFailure(
   } catch {
     // best-effort
   }
+}
+
+function isWithinRenewWindow(expiresAt: Date): boolean {
+  const remaining = expiresAt.getTime() - Date.now();
+  return remaining > 0 && remaining <= RENEW_WINDOW_MS;
+}
+
+/**
+ * Throttled request-time check for an org's Meta WABA token (every 6h per org, deduplicated in-flight):
+ * - If expiry metadata is missing, calls `/debug_token` once to backfill type/expiry (and flags dead tokens as expired).
+ * - If a valid expiring token (`USER` / 60-day) has <= 20 days remaining, attempts `fb_exchange_token` before expiry
+ *   and persists any renewed token to both `Organization.wabaAccessToken` and `VendorSetting`.
+ * Never throws; always falls back to `currentToken`. Note: already-expired/revoked tokens cannot be renewed via API.
+ */
+export async function maybeRefreshExpiringToken(
+  organizationId: string,
+  currentToken?: string,
+): Promise<string | undefined> {
+  const appId = process.env["META_APP_ID"]?.trim() ?? "";
+  const appSecret = process.env["META_APP_SECRET"]?.trim() ?? "";
+  if (!appId || !appSecret) return currentToken;
+
+  const existing = inFlightRefreshes.get(organizationId);
+  if (existing) return existing;
+
+  const lastChecked = recentChecks.get(organizationId);
+  if (lastChecked && Date.now() - lastChecked < CHECK_COOLDOWN_MS) {
+    return currentToken;
+  }
+
+  const work = (async (): Promise<string | undefined> => {
+    recentChecks.set(organizationId, Date.now());
+    try {
+      if (typeof prisma.vendorSetting?.findMany !== "function") return currentToken;
+      const rows = await prisma.vendorSetting.findMany({
+        where: {
+          organizationId,
+          key: {
+            in: [
+              "whatsapp_access_token",
+              "whatsapp_access_token_expired",
+              "whatsapp_token_expires_at",
+              "whatsapp_token_type",
+            ],
+          },
+        },
+        select: { key: true, value: true },
+      });
+      const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+      const token = (currentToken || map["whatsapp_access_token"] || "").trim();
+      if (!token || map["whatsapp_access_token_expired"] === "1") return currentToken || token || undefined;
+
+      const rawExp = map["whatsapp_token_expires_at"]?.trim() ?? "";
+      if (rawExp === "never") return token;
+
+      let expiresAt: Date | null = null;
+      let tokenType = map["whatsapp_token_type"] || null;
+      if (rawExp) {
+        const parsed = new Date(rawExp);
+        if (!Number.isNaN(parsed.getTime())) expiresAt = parsed;
+      }
+
+      if (!expiresAt) {
+        const dbg = await inspectMetaToken(token, appId, appSecret);
+        if (!dbg) return token;
+        if (!dbg.isValid && isMetaTokenAuthError(null, dbg.errorCode)) {
+          await recordTokenAuthFailure({ organizationId }, dbg.errorMessage ?? "Meta token expired or invalidated.");
+          return token;
+        }
+        tokenType = dbg.type ?? tokenType;
+        if (dbg.neverExpires) {
+          await clearTokenAuthFailure(organizationId, { tokenType, expiresAtValue: "never" });
+          return token;
+        }
+        if (dbg.expiresAt) {
+          expiresAt = dbg.expiresAt;
+          await clearTokenAuthFailure(organizationId, {
+            tokenType,
+            expiresAtValue: expiresAt.toISOString(),
+          });
+        }
+      }
+
+      if (!expiresAt || expiresAt.getTime() <= Date.now()) {
+        if (expiresAt && expiresAt.getTime() <= Date.now()) {
+          await recordTokenAuthFailure(
+            { organizationId },
+            `Meta access token expired on ${expiresAt.toISOString()}.`,
+          );
+        }
+        return token;
+      }
+
+      if (!isWithinRenewWindow(expiresAt)) return token;
+
+      const exchanged = await exchangeShortLivedToken(token, appId, appSecret);
+      if (!exchanged.exchanged) return token;
+
+      const newDbg = await inspectMetaToken(exchanged.accessToken, appId, appSecret);
+      const newExp =
+        newDbg?.expiresAt ??
+        (exchanged.expiresIn && exchanged.expiresIn > 0
+          ? new Date(Date.now() + exchanged.expiresIn * 1000)
+          : null);
+      const extended =
+        Boolean(newDbg?.neverExpires) ||
+        Boolean(newExp && newExp.getTime() > expiresAt.getTime() + 3_600_000);
+      if (!extended) return token;
+
+      const nextExpVal = newDbg?.neverExpires ? "never" : newExp ? newExp.toISOString() : "";
+      if (typeof prisma.organization?.update === "function") {
+        await prisma.organization.update({
+          where: { id: organizationId },
+          data: { wabaAccessToken: exchanged.accessToken },
+        });
+      }
+      await Promise.all([
+        upsertSetting(organizationId, "whatsapp_access_token", exchanged.accessToken),
+        clearTokenAuthFailure(organizationId, {
+          tokenType: newDbg?.type ?? tokenType,
+          ...(nextExpVal ? { expiresAtValue: nextExpVal } : {}),
+        }),
+      ]);
+      return exchanged.accessToken;
+    } catch {
+      return currentToken;
+    } finally {
+      inFlightRefreshes.delete(organizationId);
+    }
+  })();
+
+  inFlightRefreshes.set(organizationId, work);
+  return work;
 }

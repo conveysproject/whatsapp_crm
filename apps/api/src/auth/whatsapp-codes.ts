@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { sendTemplateMessage, type WaTemplateComponent } from "../lib/whatsapp.js";
+import { maybeRefreshExpiringToken } from "../lib/meta-token.js";
 import type { CodePurpose } from "./codes.js";
 import { hitLimit } from "./limits.js";
 
@@ -53,6 +54,9 @@ async function loadOrgCredentials(
     const map = Object.fromEntries(rows.map((r) => [r.key, r.value ?? ""]));
     phoneNumberId ||= map["current_phone_number_id"]?.trim() || "";
     accessToken ||= map["whatsapp_access_token"]?.trim() || "";
+  }
+  if (phoneNumberId && accessToken) {
+    accessToken = (await maybeRefreshExpiringToken(org.id, accessToken)) || accessToken;
   }
   return phoneNumberId && accessToken ? { phoneNumberId, accessToken } : null;
 }

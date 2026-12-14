@@ -14,6 +14,7 @@ import { cacheGet, cacheSet, orgKey } from "../lib/cache.js";
 import { canAccess, canAccessSub } from "../lib/permissions.js";
 import { parseRange, isValidTz, windowFor } from "../lib/dashboard-range.js";
 import { getDashboardKpis, getAttentionCounts, getCampaignFunnel, type AttentionKey } from "../lib/dashboard-queries.js";
+import { maybeRefreshExpiringToken } from "../lib/meta-token.js";
 import { checkPlanLimit } from "../lib/plan-limits.js";
 
 // Clamp the client-supplied window to 1..90 days; non-numeric falls back to the endpoint default.
@@ -97,6 +98,9 @@ export const analyticsRouter: FastifyPluginAsync = async (fastify) => {
     ]);
 
     const attention: AttentionItem[] = [];
+    if (org?.wabaAccessToken) {
+      void maybeRefreshExpiringToken(organizationId, org.wabaAccessToken);
+    }
     if (!org?.wabaAccessToken) {
       attention.push({ key: "whatsapp_disconnected", severity: "critical", count: 1, label: "WhatsApp is disconnected", href: "/settings/whatsapp-account" });
     } else if (tokenExpiredSetting?.value === "1") {

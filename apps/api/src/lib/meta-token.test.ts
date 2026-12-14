@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockPrisma = vi.hoisted(() => ({
-  organization: { findFirst: vi.fn() },
-  vendorSetting: { upsert: vi.fn() },
+  organization: { findFirst: vi.fn(), update: vi.fn() },
+  vendorSetting: { findMany: vi.fn(), upsert: vi.fn() },
 }));
 vi.mock("./prisma.js", () => ({ prisma: mockPrisma }));
 
@@ -12,7 +12,9 @@ import {
   extractMetaAuthReason,
   inspectMetaToken,
   isMetaTokenAuthError,
+  maybeRefreshExpiringToken,
   recordTokenAuthFailure,
+  resetTokenRefreshCacheForTests,
   upgradeAndDescribeToken,
 } from "./meta-token.js";
 
@@ -21,12 +23,17 @@ describe("meta-token lifecycle helpers", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    resetTokenRefreshCacheForTests();
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
+    delete process.env["META_APP_ID"];
+    delete process.env["META_APP_SECRET"];
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    delete process.env["META_APP_ID"];
+    delete process.env["META_APP_SECRET"];
   });
 
   it("detects HTTP 401 and Graph code 190 as token auth errors", () => {
@@ -165,6 +172,76 @@ describe("meta-token lifecycle helpers", () => {
       expect.objectContaining({
         where: { organizationId_key: { organizationId: "org-9", key: "whatsapp_token_expires_at" } },
         create: expect.objectContaining({ value: "never" }),
+      }),
+    );
+  });
+
+  it("proactively renews an active 60-day token within 20 days of expiry on request check and persists it", async () => {
+    process.env["META_APP_ID"] = "app";
+    process.env["META_APP_SECRET"] = "sec";
+    const soonIso = new Date(Date.now() + 5 * 86_400 * 1000).toISOString();
+    const extendedDate = new Date(Date.now() + 60 * 86_400 * 1000);
+    mockPrisma.vendorSetting.findMany.mockResolvedValueOnce([
+      { key: "whatsapp_access_token", value: "old-60d-tok" },
+      { key: "whatsapp_access_token_expired", value: "0" },
+      { key: "whatsapp_token_expires_at", value: soonIso },
+      { key: "whatsapp_token_type", value: "USER" },
+    ]);
+    mockPrisma.organization.update.mockResolvedValue({});
+    mockPrisma.vendorSetting.upsert.mockResolvedValue({});
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ access_token: "renewed-60d-tok", expires_in: 5_184_000 }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          data: { type: "USER", expires_at: Math.floor(extendedDate.getTime() / 1000), is_valid: true },
+        }),
+      });
+
+    const out = await maybeRefreshExpiringToken("org-exp", "old-60d-tok");
+    expect(out).toBe("renewed-60d-tok");
+    expect(mockPrisma.organization.update).toHaveBeenCalledWith({
+      where: { id: "org-exp" },
+      data: { wabaAccessToken: "renewed-60d-tok" },
+    });
+    expect(mockPrisma.vendorSetting.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId_key: { organizationId: "org-exp", key: "whatsapp_access_token" } },
+        update: { value: "renewed-60d-tok" },
+      }),
+    );
+
+    // Within 6h cooldown: second call does not hit Meta or DB again
+    fetchMock.mockClear();
+    mockPrisma.vendorSetting.findMany.mockClear();
+    expect(await maybeRefreshExpiringToken("org-exp", "renewed-60d-tok")).toBe("renewed-60d-tok");
+    expect(mockPrisma.vendorSetting.findMany).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("backfills dead pre-existing tokens via debug_token as expired without looping", async () => {
+    process.env["META_APP_ID"] = "app";
+    process.env["META_APP_SECRET"] = "sec";
+    mockPrisma.vendorSetting.findMany.mockResolvedValueOnce([
+      { key: "whatsapp_access_token", value: "dead-tok" },
+    ]);
+    mockPrisma.vendorSetting.upsert.mockResolvedValue({});
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        data: { type: "USER", expires_at: 1_700_000_000, is_valid: false, error: { code: 190, subcode: 463, message: "Session expired" } },
+      }),
+    });
+
+    const out = await maybeRefreshExpiringToken("org-dead", "dead-tok");
+    expect(out).toBe("dead-tok");
+    expect(mockPrisma.vendorSetting.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId_key: { organizationId: "org-dead", key: "whatsapp_access_token_expired" } },
+        update: { value: "1" },
       }),
     );
   });

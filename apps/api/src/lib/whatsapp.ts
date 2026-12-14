@@ -7,6 +7,7 @@ import {
   extractMetaAuthReason,
   inspectMetaToken,
   isMetaTokenAuthError,
+  maybeRefreshExpiringToken,
   recordTokenAuthFailure,
   type TokenTarget,
 } from "./meta-token.js";
@@ -251,6 +252,7 @@ export function verifyWebhookSignature(
 // ── Account management helpers ────────────────────────────────────────────
 
 export async function getBusinessProfile(organizationId: string): Promise<Record<string, unknown>> {
+  await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
     select: { key: true, value: true },
@@ -307,6 +309,7 @@ export async function updateBusinessProfile(
   organizationId: string,
   profile: { about?: string; address?: string; description?: string; email?: string; vertical?: string; websites?: string[] }
 ): Promise<{ success: boolean }> {
+  await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
     select: { key: true, value: true },
@@ -387,6 +390,7 @@ export async function uploadProfilePicture(
   base64Data: string,
   mimeType: string
 ): Promise<void> {
+  await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
     select: { key: true, value: true },
@@ -449,6 +453,7 @@ export async function uploadProfilePicture(
 }
 
 export async function getDisplayName(organizationId: string): Promise<{ display_name: string }> {
+  await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
     select: { key: true, value: true },
@@ -461,6 +466,7 @@ export async function updateDisplayName(
   organizationId: string,
   displayName: string
 ): Promise<{ success: boolean }> {
+  await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
     select: { key: true, value: true },
@@ -497,9 +503,11 @@ export async function syncPhoneNumbers(organizationId: string): Promise<Array<{ 
   });
   if (!org?.whatsappBusinessAccountId || !org.wabaAccessToken) return [];
 
+  const freshToken = (await maybeRefreshExpiringToken(organizationId, org.wabaAccessToken)) || org.wabaAccessToken;
+
   const res = await fetch(
     `${WA_BASE}/${org.whatsappBusinessAccountId}/phone_numbers?fields=id,display_phone_number,verified_name,code_verification_status,webhook_configuration`,
-    { headers: { Authorization: `Bearer ${org.wabaAccessToken}` } }
+    { headers: { Authorization: `Bearer ${freshToken}` } }
   );
   if (!res.ok) {
     if (isMetaTokenAuthError(res.status, null)) {
@@ -573,6 +581,7 @@ export async function getHealthStatus(
     error: string | null;
   };
 }> {
+  await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
     select: { key: true, value: true },
@@ -613,6 +622,7 @@ export async function registerPhoneNumber(
   pinCode: string
 ): Promise<{ success: boolean }> {
   void phoneNumber;
+  await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
     select: { key: true, value: true },
@@ -644,6 +654,7 @@ export async function registerPhoneNumber(
 export async function getPhoneInfo(
   organizationId: string
 ): Promise<{ messagingLimitTier: string | null; status: string | null; isOnBizApp: boolean; isPinEnabled: boolean; lastOnboardedTime: string | null }> {
+  await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
     select: { key: true, value: true },
@@ -681,8 +692,9 @@ export async function syncAllMetaData(organizationId: string): Promise<void> {
   const map = Object.fromEntries(settings.map((s) => [s.key, s.value]));
   const phoneNumberId = map["current_phone_number_id"];
   const wabaId = map["whatsapp_business_account_id"];
-  const accessToken = map["whatsapp_access_token"];
-  if (!phoneNumberId || !accessToken || !wabaId) return;
+  const rawAccessToken = map["whatsapp_access_token"];
+  if (!phoneNumberId || !rawAccessToken || !wabaId) return;
+  const accessToken = (await maybeRefreshExpiringToken(organizationId, rawAccessToken)) || rawAccessToken;
 
   const now = new Date().toISOString();
   let authFailureReason: string | null = null;
@@ -826,6 +838,7 @@ export async function blockContact(
   organizationId: string,
   phoneNumber: string
 ): Promise<{ success: boolean }> {
+  await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
     select: { key: true, value: true },
@@ -850,6 +863,7 @@ export async function unblockContact(
   organizationId: string,
   phoneNumber: string
 ): Promise<{ success: boolean }> {
+  await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
     select: { key: true, value: true },
@@ -876,6 +890,7 @@ export async function getMetaTemplateAnalytics(
   organizationId: string,
   params: { templateId: string; startDate: string; endDate: string }
 ): Promise<unknown> {
+  await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
     select: { key: true, value: true },
@@ -936,6 +951,7 @@ export async function sendMarketingTemplateMessage(
 export async function getNewDisplayName(
   organizationId: string
 ): Promise<{ newDisplayName: string | null; nameStatus: string | null }> {
+  await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
     select: { key: true, value: true },
@@ -956,6 +972,7 @@ export async function getNewDisplayName(
 export async function clearPhoneWebhookConfig(
   organizationId: string
 ): Promise<{ success: boolean }> {
+  await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
     select: { key: true, value: true },
@@ -986,6 +1003,7 @@ export async function setTwoStepVerification(
   organizationId: string,
   pinCode: string
 ): Promise<{ success: boolean }> {
+  await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
     select: { key: true, value: true },
