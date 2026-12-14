@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { verifyBearer } from "../auth/identity.js";
 import { authClientIp } from "../auth/limits.js";
+import { BOT_CHECK_FAILED, verifyTurnstile } from "../auth/turnstile.js";
 import { BUSINESS_SCHEMA, createWorkspace } from "../lib/create-workspace.js";
 
 interface RegisterBody {
@@ -13,6 +14,8 @@ interface RegisterBody {
   email?: string;
   firstName?: string;
   lastName?: string;
+  turnstileToken?: string;
+  hp?: string;
 }
 
 export const registerRouter: FastifyPluginAsync = async (fastify) => {
@@ -40,6 +43,8 @@ export const registerRouter: FastifyPluginAsync = async (fastify) => {
             email:           { type: "string" },
             firstName:       { type: "string" },
             lastName:        { type: "string" },
+            turnstileToken:  { type: "string", maxLength: 2048 },
+            hp:              { type: "string", maxLength: 256 },
           },
           additionalProperties: false,
         },
@@ -51,6 +56,12 @@ export const registerRouter: FastifyPluginAsync = async (fastify) => {
         ({ userId } = await verifyBearer(request.headers.authorization));
       } catch {
         return reply.status(401).send({ error: "Unauthorized" });
+      }
+      if (typeof request.body.hp === "string" && request.body.hp.trim().length > 0) {
+        return reply.status(400).send(BOT_CHECK_FAILED);
+      }
+      if (!(await verifyTurnstile(request.body.turnstileToken, authClientIp(request)))) {
+        return reply.status(400).send(BOT_CHECK_FAILED);
       }
 
       const {

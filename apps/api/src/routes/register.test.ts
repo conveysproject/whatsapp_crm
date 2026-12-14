@@ -155,5 +155,32 @@ describe("POST /register", () => {
       expect(res.json().error.code).toBe("PHONE_NOT_VERIFIED");
       expect(mockPrisma.organization.create).not.toHaveBeenCalled();
     });
+
+    it("enforces honeypot and Turnstile verification on /register", async () => {
+      const app = await buildApp();
+      const hpRes = await app.inject({
+        method: "POST", url: "/register",
+        headers: { authorization: "Bearer t" },
+        payload: { companyName: "ACME", industry: "Tech", revenue: "1M", hp: "bot" },
+      });
+      expect(hpRes.statusCode).toBe(400);
+      expect(hpRes.json().error.code).toBe("BOT_CHECK_FAILED");
+
+      process.env["TURNSTILE_SECRET_KEY"] = "sec_reg";
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: false }) });
+      vi.stubGlobal("fetch", fetchMock);
+      try {
+        const failRes = await app.inject({
+          method: "POST", url: "/register",
+          headers: { authorization: "Bearer t" },
+          payload: { companyName: "ACME", industry: "Tech", revenue: "1M", turnstileToken: "bad" },
+        });
+        expect(failRes.statusCode).toBe(400);
+        expect(failRes.json().error.code).toBe("BOT_CHECK_FAILED");
+      } finally {
+        vi.unstubAllGlobals();
+        delete process.env["TURNSTILE_SECRET_KEY"];
+      }
+    });
   });
 });

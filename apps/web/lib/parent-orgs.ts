@@ -333,8 +333,10 @@ export interface NewAccountForm {
   password: string;
   organizationName: string;
   mobileNumber?: string;
+  turnstileToken?: string;
+  hp?: string;
 }
-/** Body for the public new-account accept: trimmed names, password as typed, mobile only when given. */
+/** Body for the public new-account accept: trimmed names, password as typed, mobile/captcha only when given. */
 export function buildNewAccountAcceptBody(f: NewAccountForm): NewAccountForm {
   const mobile = f.mobileNumber?.trim();
   return {
@@ -343,6 +345,8 @@ export function buildNewAccountAcceptBody(f: NewAccountForm): NewAccountForm {
     password: f.password,
     organizationName: f.organizationName.trim(),
     ...(mobile ? { mobileNumber: mobile } : {}),
+    ...(f.turnstileToken ? { turnstileToken: f.turnstileToken } : {}),
+    ...(f.hp ? { hp: f.hp } : {}),
   };
 }
 /**

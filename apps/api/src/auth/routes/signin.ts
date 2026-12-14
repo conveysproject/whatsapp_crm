@@ -19,10 +19,13 @@ interface SigninBody {
   password: string;
   client: "web" | "mobile";
   deviceId?: string;
+  turnstileToken?: string;
+  hp?: string;
 }
 interface CodeRequestBody {
   email: string;
   turnstileToken?: string;
+  hp?: string;
 }
 interface CodeVerifyBody {
   email: string;
@@ -127,6 +130,8 @@ export const signinRoutes: FastifyPluginAsync = async (fastify) => {
             password: { type: "string", maxLength: 1024 },
             client: { type: "string", enum: ["web", "mobile"] },
             deviceId: { type: "string", maxLength: 200 },
+            turnstileToken: { type: "string", maxLength: 2048 },
+            hp: { type: "string", maxLength: 256 },
           },
           additionalProperties: false,
         },
@@ -134,7 +139,18 @@ export const signinRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const startedAt = Date.now();
-      const { password, client, deviceId } = request.body;
+      if (typeof request.body.hp === "string" && request.body.hp.trim().length > 0) {
+        return reply.status(400).send(BOT_CHECK_FAILED);
+      }
+      const { password, client, deviceId, turnstileToken } = request.body;
+      const ip = authClientIp(request);
+      const botHeaders =
+        client === "mobile" && !request.headers["x-app-client"]
+          ? { ...request.headers, "x-app-client": "mobile" }
+          : request.headers;
+      if (!(await passesBotCheck(botHeaders, turnstileToken, ip, hitLimit))) {
+        return reply.status(400).send(BOT_CHECK_FAILED);
+      }
       const email = normalizeEmail(request.body.email);
       const db = fastify.prisma;
 
@@ -288,12 +304,16 @@ export const signinRoutes: FastifyPluginAsync = async (fastify) => {
           properties: {
             email: { type: "string", minLength: 3, maxLength: 254 },
             turnstileToken: { type: "string", maxLength: 2048 },
+            hp: { type: "string", maxLength: 256 },
           },
           additionalProperties: false,
         },
       },
     },
     async (request, reply) => {
+      if (typeof request.body.hp === "string" && request.body.hp.trim().length > 0) {
+        return reply.status(400).send(BOT_CHECK_FAILED);
+      }
       if (!(await passesBotCheck(request.headers, request.body.turnstileToken, authClientIp(request), hitLimit))) {
         return reply.status(400).send(BOT_CHECK_FAILED);
       }

@@ -62,7 +62,7 @@ async function userRow(fastify: FastifyInstance, accountId: string) {
 
 /** Public, credential-limited routes (registered inside the per-IP limited plugin). */
 export const passwordRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.post<{ Body: { email: string; turnstileToken?: string } }>(
+  fastify.post<{ Body: { email: string; turnstileToken?: string; hp?: string } }>(
     "/password/forgot",
     {
       config: { public: true },
@@ -73,12 +73,16 @@ export const passwordRoutes: FastifyPluginAsync = async (fastify) => {
           properties: {
             email: { type: "string", minLength: 3, maxLength: 254 },
             turnstileToken: { type: "string", maxLength: 2048 },
+            hp: { type: "string", maxLength: 256 },
           },
           additionalProperties: false,
         },
       },
     },
     async (request, reply) => {
+      if (typeof request.body.hp === "string" && request.body.hp.trim().length > 0) {
+        return reply.status(400).send(BOT_CHECK_FAILED);
+      }
       if (!(await passesBotCheck(request.headers, request.body.turnstileToken, authClientIp(request), hitLimit))) {
         return reply.status(400).send(BOT_CHECK_FAILED);
       }

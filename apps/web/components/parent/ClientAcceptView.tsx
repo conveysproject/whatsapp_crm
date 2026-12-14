@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type JSX } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { TURNSTILE_ENABLED, Turnstile } from "@/components/auth/Turnstile";
 import { useBrand } from "@/hooks/useBrand";
 import { signInPath } from "@/lib/brand";
 import {
@@ -42,6 +43,10 @@ export function ClientAcceptView({
   const [password, setPassword] = useState("");
   const [organizationName, setOrganizationName] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [tsKey, setTsKey] = useState(0);
+  const [hp, setHp] = useState("");
+  const [localError, setLocalError] = useState<string | null>(null);
   const next = encodeURIComponent(redirectPath);
   const brand = useBrand();
   const btn = brand.isDefault ? button : brandButton;
@@ -56,7 +61,22 @@ export function ClientAcceptView({
   }
   function submitNew(e: FormEvent) {
     e.preventDefault();
-    onCreateAccount({ firstName, lastName, password, organizationName, mobileNumber });
+    if (TURNSTILE_ENABLED && !turnstileToken) {
+      setLocalError("Please complete the security check and try again.");
+      return;
+    }
+    setLocalError(null);
+    onCreateAccount({
+      firstName,
+      lastName,
+      password,
+      organizationName,
+      mobileNumber,
+      ...(turnstileToken ? { turnstileToken } : {}),
+      ...(hp ? { hp } : {}),
+    });
+    setTurnstileToken(null);
+    setTsKey((k) => k + 1);
   }
 
   const orgAndMobile = (
@@ -116,8 +136,15 @@ export function ClientAcceptView({
             <input type="email" value={meta.email} readOnly className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-500 cursor-not-allowed" />
             <input type="password" required placeholder="Password (min 8 characters)" autoComplete="new-password" minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
             {orgAndMobile}
-            {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-            <button type="submit" disabled={busy || !firstName.trim() || !lastName.trim() || !password || !organizationName.trim()} className={btn}>
+            <div
+              style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}
+              aria-hidden="true"
+            >
+              <input type="text" name="companyFax" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
+            </div>
+            <Turnstile onToken={setTurnstileToken} resetKey={tsKey} />
+            {(localError || error) && <p role="alert" className="text-sm text-red-600">{localError ?? error}</p>}
+            <button type="submit" disabled={busy || !firstName.trim() || !lastName.trim() || !password || !organizationName.trim() || (TURNSTILE_ENABLED && !turnstileToken)} className={btn}>
               {busy ? "Creating account..." : "Accept and create account"}
             </button>
             <p className="text-xs text-center text-gray-400">

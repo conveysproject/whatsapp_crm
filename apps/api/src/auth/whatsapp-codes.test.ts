@@ -29,6 +29,7 @@ beforeEach(() => {
   process.env["AUTH_WHATSAPP_TEMPLATE"] = "wbmsg_login_code";
   delete process.env["AUTH_WHATSAPP_TEMPLATE_LANG"];
   prisma.organization.findUnique.mockResolvedValue({ phoneNumberId: "pn1", wabaAccessToken: "tok" });
+  prisma.vendorSetting.findMany.mockResolvedValue([]);
   m.sendTemplateMessage.mockResolvedValue({ messageId: "wamid" });
 });
 afterEach(() => {
@@ -80,6 +81,37 @@ describe("sendWhatsappCode", () => {
   it("propagates a send failure", async () => {
     m.sendTemplateMessage.mockRejectedValue(new Error("WA template send failed"));
     await expect(sendWhatsappCode(prisma as never, "+918779506101", "123456")).rejects.toThrow("WA template");
+  });
+
+  it("falls back to VendorSetting then CONVEYS_WA_* env vars when org columns are incomplete", async () => {
+    prisma.organization.findUnique.mockResolvedValueOnce({ phoneNumberId: null, wabaAccessToken: null });
+    prisma.vendorSetting.findMany.mockResolvedValueOnce([
+      { key: "current_phone_number_id", value: "pn_vs" },
+      { key: "whatsapp_access_token", value: "tok_vs" },
+    ]);
+    await sendWhatsappCode(prisma as never, "+918779506101", "123456");
+    expect(m.sendTemplateMessage).toHaveBeenLastCalledWith(
+      "pn_vs",
+      "918779506101",
+      "wbmsg_login_code",
+      "en_US",
+      expect.any(Array),
+      "tok_vs",
+    );
+
+    prisma.organization.findUnique.mockResolvedValueOnce({ phoneNumberId: null, wabaAccessToken: null });
+    prisma.vendorSetting.findMany.mockResolvedValueOnce([]);
+    process.env["CONVEYS_WA_PHONE_NUMBER_ID"] = "pn_env";
+    process.env["CONVEYS_WA_ACCESS_TOKEN"] = "tok_env";
+    await sendWhatsappCode(prisma as never, "+918779506101", "123456");
+    expect(m.sendTemplateMessage).toHaveBeenLastCalledWith(
+      "pn_env",
+      "918779506101",
+      "wbmsg_login_code",
+      "en_US",
+      expect.any(Array),
+      "tok_env",
+    );
   });
 });
 

@@ -83,6 +83,7 @@ export function buildSignUpBody(
   business: BusinessValues,
   phoneProof: PhoneVerificationProof,
   turnstileToken: string | null,
+  hp?: string,
 ): Record<string, unknown> {
   const body: Record<string, unknown> = {
     email: identity.email.trim(),
@@ -101,6 +102,7 @@ export function buildSignUpBody(
     },
   };
   if (turnstileToken) body["turnstileToken"] = turnstileToken;
+  if (hp) body["hp"] = hp;
   return body;
 }
 

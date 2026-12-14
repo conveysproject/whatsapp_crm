@@ -1,5 +1,6 @@
 import type { JSX } from "react";
 import type { Metadata } from "next";
+import { ContactSupportForm } from "@/components/public/ContactSupportForm";
 import { LegalPage } from "@/components/public/LegalPage";
 
 export const metadata: Metadata = {
@@ -12,6 +13,9 @@ export default function ContactPage(): JSX.Element {
   return (
     <LegalPage title="Contact Us" updated="11 October 2026">
       <p>WBMSG is operated by <strong>Conveys Information Technology</strong>, India.</p>
+
+      <h2>Send a message</h2>
+      <ContactSupportForm />
 
       <h2>Email</h2>
       <p>

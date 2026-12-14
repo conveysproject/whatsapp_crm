@@ -9,6 +9,7 @@ import { DEFAULT_COUNTRY_ISO } from "@WBMSG/shared";
 import { PublicNav } from "@/components/public/PublicNav";
 import { BusinessFields } from "@/components/auth/BusinessFields";
 import { PhoneOtpField } from "@/components/auth/PhoneOtpField";
+import { TURNSTILE_ENABLED, Turnstile } from "@/components/auth/Turnstile";
 import { bricolage, dmSans } from "@/lib/fonts";
 import { validateBusinessScreen, type BusinessValues, type FieldErrors } from "@/lib/auth/signup-steps";
 
@@ -65,6 +66,9 @@ export default function BusinessDetailsPage(): JSX.Element {
   const [mobileNumber, setMobileNumber] = useState<string>("");
   const [sessionVerifiedPhone, setSessionVerifiedPhone] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [submitTurnstileToken, setSubmitTurnstileToken] = useState<string | null>(null);
+  const [submitTsKey, setSubmitTsKey] = useState(0);
+  const [hp, setHp] = useState("");
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState("");
 
@@ -77,6 +81,10 @@ export default function BusinessDetailsPage(): JSX.Element {
       setPhoneError("Verify your mobile number via WhatsApp OTP to continue.");
       return false;
     }
+    if (TURNSTILE_ENABLED && !submitTurnstileToken) {
+      setApiError("Please complete the security check and try again.");
+      return false;
+    }
     setPhoneError(null);
     return Object.keys(e).length === 0;
   }
@@ -86,11 +94,16 @@ export default function BusinessDetailsPage(): JSX.Element {
     setLoading(true);
     setApiError("");
     try {
+      const payload: Record<string, unknown> = { ...form, companyName: form.companyName.trim() };
+      if (submitTurnstileToken) payload["turnstileToken"] = submitTurnstileToken;
+      if (hp) payload["hp"] = hp;
       const res = await fetch("/api/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, companyName: form.companyName.trim() }),
+        body: JSON.stringify(payload),
       });
+      setSubmitTurnstileToken(null);
+      setSubmitTsKey((k) => k + 1);
       if (res.ok) {
         router.push("/dashboard");
       } else {
@@ -354,9 +367,17 @@ export default function BusinessDetailsPage(): JSX.Element {
               onChange={patch => { setForm(f => ({ ...f, ...patch })); setErrors(er => { const n = { ...er }; for (const k of Object.keys(patch)) delete n[k as keyof FieldError]; return n; }); }}
             />
 
+            <div
+              style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}
+              aria-hidden="true"
+            >
+              <input type="text" name="companyFax" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
+            </div>
+            <Turnstile onToken={setSubmitTurnstileToken} resetKey={submitTsKey} />
+
             {apiError && <div className="bd2-api-err">{apiError}</div>}
 
-            <button className="bd2-submit" onClick={handleSubmit} disabled={loading || !identity.isLoaded}>
+            <button className="bd2-submit" onClick={handleSubmit} disabled={loading || !identity.isLoaded || (TURNSTILE_ENABLED && !submitTurnstileToken)}>
               {loading
                 ? <><div className="bd2-spinner" /> Setting up your account…</>
                 : <>Create Account &rarr;</>}

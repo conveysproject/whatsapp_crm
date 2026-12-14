@@ -6,6 +6,7 @@ import { newAccountId, normalizeEmail } from "../ids.js";
 import { authClientIp } from "../limits.js";
 import { checkPasswordPolicy, hashPassword } from "../password.js";
 import { createSession } from "../sessions.js";
+import { BOT_CHECK_FAILED, verifyTurnstile } from "../turnstile.js";
 import { ACCOUNT_EXISTS, INVALID_INVITATION, isUniqueViolation, padTo, WEAK_PASSWORD } from "./invitations.js";
 
 const PARENT_UNAVAILABLE = {
@@ -21,6 +22,8 @@ interface ClientAcceptBody {
   organizationName: string;
   mobileNumber?: string;
   client: "web" | "mobile";
+  turnstileToken?: string;
+  hp?: string;
 }
 
 /**
@@ -48,12 +51,20 @@ export const clientInvitationAcceptRoutes: FastifyPluginAsync = async (fastify) 
             organizationName: { type: "string", minLength: 1, maxLength: 255 },
             mobileNumber: { type: "string", maxLength: 30 },
             client: { type: "string", enum: ["web", "mobile"] },
+            turnstileToken: { type: "string", maxLength: 2048 },
+            hp: { type: "string", maxLength: 256 },
           },
           additionalProperties: false,
         },
       },
     },
     async (request, reply) => {
+      if (typeof request.body.hp === "string" && request.body.hp.trim().length > 0) {
+        return reply.status(400).send(BOT_CHECK_FAILED);
+      }
+      if (!(await verifyTurnstile(request.body.turnstileToken, authClientIp(request)))) {
+        return reply.status(400).send(BOT_CHECK_FAILED);
+      }
       const startedAt = Date.now();
       const db = fastify.prisma;
       const { firstName, lastName, password, organizationName, mobileNumber, client } = request.body;

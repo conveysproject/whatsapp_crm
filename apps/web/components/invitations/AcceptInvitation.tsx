@@ -6,6 +6,7 @@ import Link from "next/link";
 import { BrandedShell } from "@/components/brand/BrandedShell";
 import { useBrandTitle } from "@/hooks/useBrandTitle";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { TURNSTILE_ENABLED, Turnstile } from "@/components/auth/Turnstile";
 import { parseBrand, signInPath } from "@/lib/brand";
 import { invitationNextStep, signedInAcceptStep } from "@/lib/auth/invitation";
 
@@ -58,6 +59,9 @@ export function AcceptInvitation({ token, initialMeta = null }: { token: string;
   const [lastName, setLastName] = useState("");
   const [accountExists, setAccountExists] = useState(false);
   const [password, setPassword] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [tsKey, setTsKey] = useState(0);
+  const [hp, setHp] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -100,15 +104,24 @@ export function AcceptInvitation({ token, initialMeta = null }: { token: string;
   async function handleSignUp(e: FormEvent) {
     e.preventDefault();
     if (!meta) return;
+    if (TURNSTILE_ENABLED && !turnstileToken) {
+      setError("Please complete the security check and try again.");
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
+      const payload: Record<string, unknown> = { firstName: firstName.trim(), lastName: lastName.trim(), password };
+      if (turnstileToken) payload["turnstileToken"] = turnstileToken;
+      if (hp) payload["hp"] = hp;
       const res = await fetch(`/api/auth/invitations/accept/${encodeURIComponent(token)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ firstName: firstName.trim(), lastName: lastName.trim(), password }),
+        body: JSON.stringify(payload),
       });
+      setTurnstileToken(null);
+      setTsKey((k) => k + 1);
       const step = invitationNextStep(res.status, await res.json().catch(() => null));
       if (step.kind === "account_exists") { setAccountExists(true); return; }
       if (step.kind === "error") { setError(step.message); return; }
@@ -222,6 +235,13 @@ export function AcceptInvitation({ token, initialMeta = null }: { token: string;
               onChange={(e) => setPassword(e.target.value)}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
+            <div
+              style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}
+              aria-hidden="true"
+            >
+              <input type="text" name="companyFax" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
+            </div>
+            <Turnstile onToken={setTurnstileToken} resetKey={tsKey} />
             {error && <p className="text-sm text-red-600">{error}</p>}
             {accountExists && (
               <p className="text-sm text-gray-700">
@@ -233,7 +253,7 @@ export function AcceptInvitation({ token, initialMeta = null }: { token: string;
             )}
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || (TURNSTILE_ENABLED && !turnstileToken)}
               className={a.button}
             >
               {loading ? "Creating account…" : "Create Account & Join"}

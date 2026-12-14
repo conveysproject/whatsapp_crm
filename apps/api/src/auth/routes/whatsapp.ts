@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { maskPhoneE164 } from "@WBMSG/shared";
+import { describeSendFailure, redactForLog } from "../../lib/meta-error.js";
 import { requireAccountSession } from "../account-auth.js";
 import { issueCode, verifyCode } from "../codes.js";
 import { authClientIp, hitLimit, isLocked } from "../limits.js";
@@ -72,6 +73,17 @@ function guardDenialBody(denial: WhatsappGuardDenial): { error: { code: string; 
 
 const isHoneypotTriggered = (hp: unknown): boolean => typeof hp === "string" && hp.trim().length > 0;
 
+function sendFailureLog(err: unknown, extra?: Record<string, unknown>): Record<string, unknown> {
+  const e = err as { metaCode?: unknown; metaSubcode?: unknown } | null;
+  return {
+    errName: err instanceof Error ? err.name : "unknown",
+    ...(typeof e?.metaCode === "number" ? { metaCode: e.metaCode } : {}),
+    ...(typeof e?.metaSubcode === "number" ? { metaSubcode: e.metaSubcode } : {}),
+    reason: redactForLog(describeSendFailure(err)),
+    ...extra,
+  };
+}
+
 /** Background WhatsApp sends in flight; tests await them via settleWhatsappWork(). */
 const pendingWork = new Set<Promise<void>>();
 export async function settleWhatsappWork(): Promise<void> {
@@ -83,7 +95,7 @@ const isP2002 = (err: unknown) =>
 
 /** Public: WhatsApp code sign-in for accounts with a verified number. Registered under the credential limiter. */
 export const whatsappSigninRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.post<{ Body: { phone: string; turnstileToken?: string } }>(
+  fastify.post<{ Body: PhoneOtpRequestBody }>(
     "/signin/whatsapp/request",
     {
       config: { public: true },
@@ -91,56 +103,11 @@ export const whatsappSigninRoutes: FastifyPluginAsync = async (fastify) => {
         body: {
           type: "object",
           required: ["phone"],
-          properties: { phone: PHONE, turnstileToken: { type: "string", maxLength: 2048 } },
-          additionalProperties: false,
-        },
-      },
-    },
-    async (request, reply) => {
-      if (!whatsappAuthConfig()) return reply.status(404).send(DISABLED);
-      if (!(await verifyTurnstile(request.body.turnstileToken, authClientIp(request)))) {
-        return reply.status(400).send(BOT_CHECK_FAILED);
-      }
-      // A format check only: it says nothing about whether an account uses the number.
-      const phone = toE164(request.body.phone);
-      if (!phone) return reply.status(400).send(INVALID_PHONE);
-
-      // Same answer for every number, sent before any lookup.
-      await reply.status(202).send({ ok: true });
-      const work = (async () => {
-        try {
-          const db = fastify.prisma;
-          const account = await db.authAccount.findUnique({ where: { phoneE164: phone } });
-          if (!account?.phoneVerifiedAt || !account.emailVerifiedAt || account.status !== "active") return;
-          if (await isLocked(account.id)) return;
-          const row = await userRow(fastify, account.id);
-          if (row === "error" || row?.role === "superAdmin") return;
-          // Global daily budget: past it, sign-in codes are silently skipped (the reply was already 202).
-          if (await whatsappDailyCapHit()) {
-            fastify.log.warn({ reason: "whatsapp_daily_cap" }, "auth WhatsApp daily cap reached; sign-in code skipped");
-            return;
-          }
-          const issued = await issueCode(db, { purpose: "signin_whatsapp", target: phone, accountId: account.id });
-          if ("error" in issued) return;
-          await sendWhatsappCode(db, phone, issued.code);
-        } catch (err) {
-          fastify.log.warn({ err: err instanceof Error ? err.name : "unknown" }, "whatsapp signin code failed");
-        }
-      })();
-      pendingWork.add(work);
-      void work.finally(() => pendingWork.delete(work));
-    },
-  );
-
-  fastify.post<{ Body: { phone: string; code: string; client: "web" | "mobile" } }>(
-    "/signin/whatsapp/verify",
-    {
-      config: { public: true },
-      schema: {
-        body: {
-          type: "object",
-          required: ["phone", "code", "client"],
-          properties: { phone: PHONE, code: CODE, client: { type: "string", enum: ["web", "mobile"] } },
+          properties: {
+            ...PHONE_PARTS_PROPS,
+            turnstileToken: { type: "string", maxLength: 2048 },
+            hp: { type: "string", maxLength: 256 },
+          },
           additionalProperties: false,
         },
       },
@@ -148,6 +115,79 @@ export const whatsappSigninRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       if (!whatsappAuthConfig()) return reply.status(404).send(DISABLED);
       const startedAt = Date.now();
+      if (isHoneypotTriggered(request.body.hp)) {
+        return reply.status(400).send(BOT_CHECK_FAILED);
+      }
+      const ip = authClientIp(request);
+      if (!(await verifyTurnstile(request.body.turnstileToken, ip))) {
+        return reply.status(400).send(BOT_CHECK_FAILED);
+      }
+      const phone = toE164FromParts(request.body);
+      if (!phone) return reply.status(400).send(INVALID_PHONE);
+
+      const guard = await checkWhatsappSendGuards({ ip, phoneE164: phone });
+      if (!guard.ok) {
+        return reply
+          .header("retry-after", String(guard.retryAfterSec))
+          .status(429)
+          .send(guardDenialBody(guard));
+      }
+
+      const db = fastify.prisma;
+      const account = await db.authAccount.findUnique({ where: { phoneE164: phone } });
+      if (!account?.phoneVerifiedAt || !account.emailVerifiedAt || account.status !== "active") {
+        await padTo(startedAt);
+        return reply.status(202).send({ ok: true, phoneE164: phone, cooldownSeconds: OTP_RESEND_COOLDOWN_SEC });
+      }
+      if (await isLocked(account.id)) {
+        await padTo(startedAt);
+        return reply.status(202).send({ ok: true, phoneE164: phone, cooldownSeconds: OTP_RESEND_COOLDOWN_SEC });
+      }
+      const row = await userRow(fastify, account.id);
+      if (row === "error" || row?.role === "superAdmin") {
+        if (row !== "error" && row?.role === "superAdmin") {
+          fastify.log.warn({ reason: "whatsapp_signin_super_admin_blocked" }, "whatsapp signin code skipped for superAdmin");
+        }
+        await padTo(startedAt);
+        return reply.status(202).send({ ok: true, phoneE164: phone, cooldownSeconds: OTP_RESEND_COOLDOWN_SEC });
+      }
+
+      const issued = await issueCode(db, { purpose: "signin_whatsapp", target: phone, accountId: account.id });
+      if ("error" in issued) {
+        return reply.header("retry-after", "60").status(429).send(RATE_LIMITED);
+      }
+
+      try {
+        await sendWhatsappCode(db, phone, issued.code);
+      } catch (err) {
+        fastify.log.warn(sendFailureLog(err, { phone: maskPhoneE164(phone) }), "whatsapp signin code failed");
+        return reply.status(502).send(SEND_FAILED);
+      }
+
+      return reply.status(202).send({ ok: true, phoneE164: phone, cooldownSeconds: OTP_RESEND_COOLDOWN_SEC });
+    },
+  );
+
+  fastify.post<{ Body: PhoneOtpConfirmBody & { client: "web" | "mobile" } }>(
+    "/signin/whatsapp/verify",
+    {
+      config: { public: true },
+      schema: {
+        body: {
+          type: "object",
+          required: ["phone", "code", "client"],
+          properties: { ...PHONE_PARTS_PROPS, code: CODE, client: { type: "string", enum: ["web", "mobile"] } },
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request, reply) => {
+      if (!whatsappAuthConfig()) return reply.status(404).send(DISABLED);
+      const startedAt = Date.now();
+      const ip = authClientIp(request);
+      if (await checkPhoneVerifyIpLimit(ip)) {
+        return reply.status(429).send(RATE_LIMITED);
+      }
       const db = fastify.prisma;
       const log = (userId: string, orgId: string | null, success: boolean) =>
         logAttempt(fastify, request, { userId, orgId, success, method: "whatsapp_code" });
@@ -157,7 +197,7 @@ export const whatsappSigninRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.status(400).send(INVALID_CODE);
       };
 
-      const phone = toE164(request.body.phone);
+      const phone = toE164FromParts(request.body);
       if (!phone) return invalid("unknown", null);
       const result = await verifyCode(db, { purpose: "signin_whatsapp", target: phone, code: request.body.code });
       // Always look the account up so timing does not depend on the code result.
@@ -234,7 +274,7 @@ export const phoneRoutes: FastifyPluginAsync = async (fastify) => {
       try {
         await sendWhatsappCode(fastify.prisma, phone, issued.code);
       } catch (err) {
-        fastify.log.warn({ err: err instanceof Error ? err.name : "unknown" }, "phone verify send failed");
+        fastify.log.warn(sendFailureLog(err, { phone: maskPhoneE164(phone) }), "phone verify send failed");
         return reply.status(502).send(SEND_FAILED);
       }
       return reply.send({ ok: true });
@@ -340,7 +380,6 @@ export const signupPhoneRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      const startedAt = Date.now();
       if (isHoneypotTriggered(request.body.hp)) {
         return reply.status(400).send(BOT_CHECK_FAILED);
       }
@@ -360,14 +399,17 @@ export const signupPhoneRoutes: FastifyPluginAsync = async (fastify) => {
           .send(guardDenialBody(guard));
       }
 
-      // Anti-enumeration & anti-spam: never reveal or message an already-verified number during public signup.
       const existing = await fastify.prisma.authAccount.findUnique({
         where: { phoneE164 },
         select: { id: true, phoneVerifiedAt: true },
       });
       if (existing?.phoneVerifiedAt) {
-        await padTo(startedAt);
-        return reply.status(202).send({ ok: true, cooldownSeconds: OTP_RESEND_COOLDOWN_SEC });
+        return reply.status(409).send({
+          error: {
+            code: "PHONE_IN_USE",
+            message: "This mobile number is already registered. Please sign in instead.",
+          },
+        });
       }
 
       const issued = await issueCode(fastify.prisma, { purpose: "signup_phone", target: phoneE164 });
@@ -378,10 +420,7 @@ export const signupPhoneRoutes: FastifyPluginAsync = async (fastify) => {
       try {
         await sendConveysOtp(fastify.prisma, phoneE164, issued.code, "signup_phone");
       } catch (err) {
-        fastify.log.warn(
-          { err: err instanceof Error ? err.name : "unknown", phone: maskPhoneE164(phoneE164) },
-          "signup whatsapp otp send failed",
-        );
+        fastify.log.warn(sendFailureLog(err, { phone: maskPhoneE164(phoneE164) }), "signup whatsapp otp send failed");
         return reply.status(502).send(SEND_FAILED);
       }
 
@@ -499,10 +538,7 @@ export const onboardingPhoneRoutes: FastifyPluginAsync = async (fastify) => {
       try {
         await sendConveysOtp(fastify.prisma, phoneE164, issued.code, "phone_verify");
       } catch (err) {
-        fastify.log.warn(
-          { err: err instanceof Error ? err.name : "unknown", phone: maskPhoneE164(phoneE164) },
-          "onboarding whatsapp otp send failed",
-        );
+        fastify.log.warn(sendFailureLog(err, { phone: maskPhoneE164(phoneE164) }), "onboarding whatsapp otp send failed");
         return reply.status(502).send(SEND_FAILED);
       }
 

@@ -53,6 +53,7 @@ export function SignUpForm(): JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [tsKey, setTsKey] = useState(0);
+  const [hp, setHp] = useState("");
   const s = styles("light");
 
   function setId(patch: Partial<IdentityValues>): void {
@@ -94,7 +95,7 @@ export function SignUpForm(): JSX.Element {
     }
     setPending(true);
     setError(null);
-    const res = await postAuth("sign-up", buildSignUpBody(identity, business, phoneProof, token));
+    const res = await postAuth("sign-up", buildSignUpBody(identity, business, phoneProof, token, hp));
     setPending(false);
     setTsKey((k) => k + 1);
     setToken(null);
@@ -193,6 +194,12 @@ export function SignUpForm(): JSX.Element {
       <form onSubmit={(e) => void onCreate(e)} className="space-y-4">
         <h1 className={s.title}>Tell us about your business</h1>
         <BusinessFields values={business} errors={businessErrors} onChange={setBiz} />
+        <div
+          style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}
+          aria-hidden="true"
+        >
+          <input type="text" name="companyFax" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
+        </div>
         <Turnstile onToken={setToken} resetKey={tsKey} />
         <ErrorText message={error} theme="light" />
         <SubmitButton pending={pending} theme="light" disabled={TURNSTILE_ENABLED && !token}>

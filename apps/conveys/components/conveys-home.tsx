@@ -15,6 +15,7 @@ import {
   trackServiceCardClick,
 } from "@/lib/analytics";
 import { getBlogCover } from "@/lib/blog-media";
+import { TURNSTILE_ENABLED, Turnstile } from "@/components/turnstile";
 
 export interface FeaturedPostSummary {
   slug: string;
@@ -189,6 +190,9 @@ export function ConveysHome({
   featuredPosts?: FeaturedPostSummary[];
 }): JSX.Element {
   const [form, setForm] = useState({ name: "", email: "", phone: "", service: "", message: "" });
+  const [hp, setHp] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [tsKey, setTsKey] = useState(0);
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -219,14 +223,24 @@ export function ConveysHome({
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (TURNSTILE_ENABLED && !turnstileToken) {
+      setStatus("error");
+      setErrorMsg("Please complete the verification check and try again.");
+      return;
+    }
     setStatus("loading");
     setErrorMsg("");
     try {
+      const payload: Record<string, unknown> = { ...form };
+      if (turnstileToken) payload["turnstileToken"] = turnstileToken;
+      if (hp) payload["hp"] = hp;
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
+      setTurnstileToken(null);
+      setTsKey((k) => k + 1);
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok) {
         setStatus("error");
@@ -942,6 +956,15 @@ export function ConveysHome({
                         className="w-full resize-none rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-brand-cobalt focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400"
                       />
                     </div>
+                    <div
+                      style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}
+                      aria-hidden="true"
+                    >
+                      <input type="text" name="companyFax" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Turnstile onToken={setTurnstileToken} resetKey={tsKey} />
+                    </div>
                     {status === "error" && (
                       <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:col-span-2">
                         {errorMsg}
@@ -950,7 +973,7 @@ export function ConveysHome({
                     <div className="sm:col-span-2">
                       <button
                         type="submit"
-                        disabled={status === "loading"}
+                        disabled={status === "loading" || (TURNSTILE_ENABLED && !turnstileToken)}
                         className="w-full rounded-xl bg-brand-cobalt py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-brand-royal disabled:cursor-not-allowed disabled:opacity-70"
                       >
                         {status === "loading" ? (

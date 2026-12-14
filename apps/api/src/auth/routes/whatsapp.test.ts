@@ -44,7 +44,6 @@ vi.mock("../turnstile.js", () => ({ verifyTurnstile: m.verifyTurnstile, BOT_CHEC
 vi.mock("../identity.js", () => ({ verifyBearer: m.verifyBearer }));
 
 import { authRouter } from "./index.js";
-import { settleWhatsappWork } from "./whatsapp.js";
 
 const prisma = {
   authAccount: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
@@ -107,8 +106,12 @@ afterEach(() => {
   delete process.env["AUTH_WHATSAPP_TEMPLATE"];
 });
 
-const request = (phone = "+91 87795 06101") =>
-  app.inject({ method: "POST", url: "/v1/auth/signin/whatsapp/request", payload: { phone } });
+const request = (payload: string | Record<string, unknown> = "+91 87795 06101") =>
+  app.inject({
+    method: "POST",
+    url: "/v1/auth/signin/whatsapp/request",
+    payload: typeof payload === "string" ? { phone: payload } : payload,
+  });
 const verify = (payload: Record<string, unknown> = {}) =>
   app.inject({
     method: "POST",
@@ -131,12 +134,27 @@ describe("WhatsApp sign-in: feature flag", () => {
 describe("POST /signin/whatsapp/request", () => {
   it("202 then sends a signin_whatsapp code to the verified number", async () => {
     const res = await request();
-    await settleWhatsappWork();
     expect(res.statusCode).toBe(202);
-    expect(res.json()).toEqual({ ok: true });
+    expect(res.json()).toEqual({ ok: true, phoneE164: PHONE, cooldownSeconds: 60 });
+    expect(m.checkWhatsappSendGuards).toHaveBeenCalledWith({ ip: "9.9.9.9", phoneE164: PHONE });
     expect(prisma.authAccount.findUnique).toHaveBeenCalledWith({ where: { phoneE164: PHONE } });
     expect(m.issueCode).toHaveBeenCalledWith(prisma, { purpose: "signin_whatsapp", target: PHONE, accountId: "usr_a" });
     expect(m.sendWhatsappCode).toHaveBeenCalledWith(prisma, PHONE, "123456");
+  });
+
+  it("supports countryIso + phone, enforces honeypot and Turnstile", async () => {
+    const split = await request({ countryIso: "IN", phone: "8779506101" });
+    expect(split.statusCode).toBe(202);
+    expect(split.json()).toEqual({ ok: true, phoneE164: PHONE, cooldownSeconds: 60 });
+
+    const hp = await request({ countryIso: "IN", phone: "8779506101", hp: "bot" });
+    expect(hp.statusCode).toBe(400);
+    expect(m.sendWhatsappCode).toHaveBeenCalledTimes(1);
+
+    m.verifyTurnstile.mockResolvedValueOnce(false);
+    const bot = await request({ countryIso: "IN", phone: "8779506101", turnstileToken: "bad" });
+    expect(bot.statusCode).toBe(400);
+    expect(bot.json().error.code).toBe("BOT_CHECK_FAILED");
   });
 
   it.each([
@@ -146,9 +164,8 @@ describe("POST /signin/whatsapp/request", () => {
   ])("%s: same 202, nothing sent", async (_label, account) => {
     prisma.authAccount.findUnique.mockResolvedValue(account);
     const res = await request();
-    await settleWhatsappWork();
     expect(res.statusCode).toBe(202);
-    expect(res.json()).toEqual({ ok: true });
+    expect(res.json()).toEqual({ ok: true, phoneE164: PHONE, cooldownSeconds: 60 });
     expect(m.issueCode).not.toHaveBeenCalled();
     expect(m.sendWhatsappCode).not.toHaveBeenCalled();
   });
@@ -158,32 +175,28 @@ describe("POST /signin/whatsapp/request", () => {
     await request();
     prisma.user.findUnique.mockResolvedValue({ role: "superAdmin", organizationId: "platform" });
     await request();
-    await settleWhatsappWork();
     expect(m.sendWhatsappCode).not.toHaveBeenCalled();
   });
 
-  it("global daily cap reached: still 202, the code is silently skipped", async () => {
-    m.hitLimit.mockImplementation(async (key: string) => key.startsWith("auth:wa:daily:"));
-    const res = await request();
-    await settleWhatsappWork();
-    expect(res.statusCode).toBe(202);
+  it("returns 429 with retry-after when DDoS send guards deny", async () => {
+    m.checkWhatsappSendGuards.mockResolvedValueOnce({ ok: false, reason: "cooldown", retryAfterSec: 45 });
+    const cool = await request();
+    expect(cool.statusCode).toBe(429);
+    expect(cool.headers["retry-after"]).toBe("45");
+    expect(cool.json().error.code).toBe("OTP_COOLDOWN");
+
+    m.checkWhatsappSendGuards.mockResolvedValueOnce({ ok: false, reason: "daily_cap", retryAfterSec: 3600 });
+    const cap = await request();
+    expect(cap.statusCode).toBe(429);
     expect(m.issueCode).not.toHaveBeenCalled();
     expect(m.sendWhatsappCode).not.toHaveBeenCalled();
   });
 
-  it("unknown numbers do not use up the daily cap", async () => {
-    prisma.authAccount.findUnique.mockResolvedValue(null);
-    await request();
-    await settleWhatsappWork();
-    const keys = m.hitLimit.mock.calls.map((c) => c[0] as string);
-    expect(keys.some((k) => k.startsWith("auth:wa:daily:"))).toBe(false);
-  });
-
-  it("a WhatsApp send failure still answers 202 (no enumeration)", async () => {
-    m.sendWhatsappCode.mockRejectedValue(new Error("WA template send failed"));
+  it("returns 502 WHATSAPP_SEND_FAILED when Meta delivery fails", async () => {
+    m.sendWhatsappCode.mockRejectedValueOnce(new Error("WA template send failed"));
     const res = await request();
-    await settleWhatsappWork();
-    expect(res.statusCode).toBe(202);
+    expect(res.statusCode).toBe(502);
+    expect(res.json().error.code).toBe("WHATSAPP_SEND_FAILED");
   });
 
   it("rejects a malformed number and a failed bot check before any lookup", async () => {
@@ -231,6 +244,15 @@ describe("POST /signin/whatsapp/verify", () => {
     const res = await verify();
     expect(res.statusCode).toBe(401);
     expect(m.createSession).not.toHaveBeenCalled();
+  });
+
+  it("enforces IP verify limit (429) and accepts split countryIso + phone", async () => {
+    m.checkPhoneVerifyIpLimit.mockResolvedValueOnce(true);
+    expect((await verify()).statusCode).toBe(429);
+
+    const res = await verify({ countryIso: "IN", phone: "8779506101" });
+    expect(res.statusCode).toBe(200);
+    expect(m.verifyCode).toHaveBeenCalledWith(prisma, { purpose: "signin_whatsapp", target: PHONE, code: "123456" });
   });
 
   it("users lookup failure: 503", async () => {
@@ -385,7 +407,7 @@ describe("Signup & onboarding Conveys Meta phone OTP routes", () => {
     expect(m.sendConveysOtp).toHaveBeenCalledWith(prisma, PHONE, "123456", "signup_phone");
   });
 
-  it("signup/phone/request blocks honeypot, bad Turnstile, invalid phone, cooldown/DDoS caps, and anti-enumerates existing numbers", async () => {
+  it("signup/phone/request blocks honeypot, bad Turnstile, invalid phone, cooldown/DDoS caps, and returns 409 for registered numbers", async () => {
     const hp = await reqSignup({ countryIso: "IN", phone: "8779506101", hp: "bot" });
     expect(hp.statusCode).toBe(400);
     expect(hp.json().error.code).toBe("BOT_CHECK_FAILED");
@@ -409,8 +431,8 @@ describe("Signup & onboarding Conveys Meta phone OTP routes", () => {
 
     prisma.authAccount.findUnique.mockResolvedValueOnce({ id: "usr_existing", phoneVerifiedAt: new Date() });
     const dup = await reqSignup({ countryIso: "IN", phone: "8779506101" });
-    expect(dup.statusCode).toBe(202);
-    expect(dup.json()).toEqual({ ok: true, cooldownSeconds: 60 });
+    expect(dup.statusCode).toBe(409);
+    expect(dup.json().error.code).toBe("PHONE_IN_USE");
     expect(m.sendConveysOtp).not.toHaveBeenCalled();
 
     m.sendConveysOtp.mockRejectedValueOnce(new Error("Meta error"));

@@ -1,4 +1,5 @@
 import { checkRateLimit } from "../../../lib/rate-limit";
+import { isHoneypotTriggered, verifyTurnstile } from "../../../lib/turnstile";
 import {
   sendMail,
   buildLeadNotificationEmail,
@@ -6,6 +7,7 @@ import {
 } from "../../../lib/mail";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const CAPTCHA_ERROR = "Please complete the verification check and try again.";
 
 export async function POST(request: Request): Promise<Response> {
   const ip =
@@ -27,9 +29,21 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const { name, email, phone, service, message } = body as Record<string, string>;
+  const payload = (body && typeof body === "object" && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
+  if (isHoneypotTriggered(payload["hp"])) {
+    return Response.json({ error: CAPTCHA_ERROR }, { status: 400 });
+  }
+  if (!(await verifyTurnstile(payload["turnstileToken"], ip))) {
+    return Response.json({ error: CAPTCHA_ERROR }, { status: 400 });
+  }
 
-  if (!name?.trim() || !email?.trim() || !service?.trim() || !message?.trim()) {
+  const name = typeof payload["name"] === "string" ? payload["name"] : "";
+  const email = typeof payload["email"] === "string" ? payload["email"] : "";
+  const phone = typeof payload["phone"] === "string" ? payload["phone"] : "";
+  const service = typeof payload["service"] === "string" ? payload["service"] : "";
+  const message = typeof payload["message"] === "string" ? payload["message"] : "";
+
+  if (!name.trim() || !email.trim() || !service.trim() || !message.trim()) {
     return Response.json({ error: "Missing required fields." }, { status: 400 });
   }
   if (!EMAIL_RE.test(email)) {

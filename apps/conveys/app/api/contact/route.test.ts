@@ -37,6 +37,8 @@ describe("POST /api/contact", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    delete process.env.TURNSTILE_SECRET_KEY;
   });
 
   it("returns 200 with ok:true on a valid submission", async () => {
@@ -101,5 +103,30 @@ describe("POST /api/contact", () => {
       "[contact] Failed to send email:",
       "Missing SMTP credentials",
     );
+  });
+
+  it("rejects triggered honeypot without sending email", async () => {
+    const res = await POST(makeRequest({ ...validBody, hp: "bot-filled" }));
+    expect(res.status).toBe(400);
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it("enforces Turnstile when TURNSTILE_SECRET_KEY is configured", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "secret";
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: false }) });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const missing = await POST(makeRequest(validBody));
+    expect(missing.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const failed = await POST(makeRequest({ ...validBody, turnstileToken: "bad" }));
+    expect(failed.status).toBe(400);
+    expect(sendMail).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true }) });
+    const passed = await POST(makeRequest({ ...validBody, turnstileToken: "good" }));
+    expect(passed.status).toBe(200);
+    expect(sendMail).toHaveBeenCalledTimes(2);
   });
 });

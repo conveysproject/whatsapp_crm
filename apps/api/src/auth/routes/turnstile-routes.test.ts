@@ -45,7 +45,7 @@ const prisma = {
 };
 const fetchMock = vi.fn();
 
-const cases = [
+const cases: Array<{ url: string; body: Record<string, unknown>; successStatus?: number }> = [
   {
     url: "/v1/auth/signup",
     body: {
@@ -60,6 +60,8 @@ const cases = [
   },
   { url: "/v1/auth/signup/phone/request", body: { countryIso: "IN", phone: "8779506101" } },
   { url: "/v1/auth/signin/code/request", body: { email: "a@x.com" } },
+  { url: "/v1/auth/signin/whatsapp/request", body: { countryIso: "IN", phone: "8779506101" } },
+  { url: "/v1/auth/signin/password", body: { email: "a@x.com", password: "secret", client: "web" }, successStatus: 401 },
   { url: "/v1/auth/password/forgot", body: { email: "a@x.com" } },
 ];
 
@@ -70,6 +72,8 @@ describe("turnstile on request routes", () => {
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
     process.env.TURNSTILE_SECRET_KEY = "secret";
+    process.env.AUTH_WHATSAPP_ORG_ID = "org_conveys";
+    process.env.AUTH_WHATSAPP_TEMPLATE = "wbmsg_login_code";
     m.hitLimit.mockResolvedValue(false);
     m.isLocked.mockResolvedValue(false);
     m.issueCode.mockResolvedValue({ code: "123456", codeId: "c1" });
@@ -82,6 +86,8 @@ describe("turnstile on request routes", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     delete process.env.TURNSTILE_SECRET_KEY;
+    delete process.env.AUTH_WHATSAPP_ORG_ID;
+    delete process.env.AUTH_WHATSAPP_TEMPLATE;
   });
 
   for (const c of cases) {
@@ -109,12 +115,21 @@ describe("turnstile on request routes", () => {
         expect(m.sendConveysOtp).not.toHaveBeenCalled();
       });
 
-      it("success -> 202 and the work runs", async () => {
+      it("honeypot filled -> 400 BOT_CHECK_FAILED, no db, no mail, no fetch", async () => {
+        const res = await app.inject({ method: "POST", url: c.url, payload: { ...c.body, hp: "spam", turnstileToken: "good" } });
+        expect(res.statusCode).toBe(400);
+        expect(res.json().error.code).toBe("BOT_CHECK_FAILED");
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(prisma.authAccount.findUnique).not.toHaveBeenCalled();
+        expect(m.sendCodeEmail).not.toHaveBeenCalled();
+        expect(m.sendConveysOtp).not.toHaveBeenCalled();
+      });
+
+      it("success -> proceeds past bot check", async () => {
         fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
         const res = await app.inject({ method: "POST", url: c.url, payload: { ...c.body, turnstileToken: "good" } });
         await settleSignupWork();
-        expect(res.statusCode).toBe(202);
-        expect(res.json()).toMatchObject({ ok: true });
+        expect(res.statusCode).toBe(c.successStatus ?? 202);
         expect(new URLSearchParams(fetchMock.mock.calls[0][1].body).get("remoteip")).toBe("9.9.9.9");
       });
     });

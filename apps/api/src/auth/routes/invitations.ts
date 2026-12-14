@@ -5,6 +5,7 @@ import { newAccountId, normalizeEmail } from "../ids.js";
 import { authClientIp } from "../limits.js";
 import { checkPasswordPolicy, hashPassword } from "../password.js";
 import { createSession } from "../sessions.js";
+import { BOT_CHECK_FAILED, verifyTurnstile } from "../turnstile.js";
 
 const MIN_DURATION_MS = 300;
 
@@ -36,6 +37,8 @@ interface AcceptBody {
   password: string;
   mobileNumber?: string;
   client: "web" | "mobile";
+  turnstileToken?: string;
+  hp?: string;
 }
 
 /** Public, credential-limited (registered inside the per-IP limited plugin). */
@@ -55,12 +58,20 @@ export const invitationAcceptRoutes: FastifyPluginAsync = async (fastify) => {
             password: { type: "string" },
             mobileNumber: { type: "string", maxLength: 30 },
             client: { type: "string", enum: ["web", "mobile"] },
+            turnstileToken: { type: "string", maxLength: 2048 },
+            hp: { type: "string", maxLength: 256 },
           },
           additionalProperties: false,
         },
       },
     },
     async (request, reply) => {
+      if (typeof request.body.hp === "string" && request.body.hp.trim().length > 0) {
+        return reply.status(400).send(BOT_CHECK_FAILED);
+      }
+      if (!(await verifyTurnstile(request.body.turnstileToken, authClientIp(request)))) {
+        return reply.status(400).send(BOT_CHECK_FAILED);
+      }
       const startedAt = Date.now();
       const db = fastify.prisma;
       const { firstName, lastName, password, mobileNumber, client } = request.body;

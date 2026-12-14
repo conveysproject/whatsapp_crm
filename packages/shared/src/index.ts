@@ -77,3 +77,4 @@ export const API_VERSION = "v1" as const;
 export * from "./ip.js";
 export * from "./phone.js";
 export * from "./smtp-presets.js";
+export * from "./turnstile.js";

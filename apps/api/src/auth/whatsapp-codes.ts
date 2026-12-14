@@ -113,14 +113,19 @@ export async function sendWhatsappCode(prisma: Db, phoneE164: string, code: stri
     where: { id: cfg.orgId },
     select: { phoneNumberId: true, wabaAccessToken: true },
   });
-  if (!org?.phoneNumberId || !org.wabaAccessToken) throw new Error("WhatsApp sender is not connected");
+  const creds = await loadOrgCredentials(prisma, org ? { id: cfg.orgId, ...org } : null);
+  const envPhoneId = process.env["CONVEYS_WA_PHONE_NUMBER_ID"]?.trim() || process.env["WA_PHONE_NUMBER_ID"]?.trim();
+  const envToken = process.env["CONVEYS_WA_ACCESS_TOKEN"]?.trim() || process.env["WA_ACCESS_TOKEN"]?.trim();
+  const sender =
+    creds ?? (envPhoneId && envToken ? { phoneNumberId: envPhoneId, accessToken: envToken } : null);
+  if (!sender) throw new Error("WhatsApp sender is not connected");
   await sendTemplateMessage(
-    org.phoneNumberId,
+    sender.phoneNumberId,
     phoneE164.slice(1),
     cfg.template,
     cfg.language,
     buildAuthComponents(code),
-    org.wabaAccessToken,
+    sender.accessToken,
   );
 }
 

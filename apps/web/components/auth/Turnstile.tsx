@@ -31,6 +31,10 @@ export function Turnstile({
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    if (window.turnstile) setReady(true);
+  }, []);
+
+  useEffect(() => {
     if (!siteKey || !ready || !box.current || !window.turnstile) return;
     cb.current(null);
     const id = window.turnstile.render(box.current, {
