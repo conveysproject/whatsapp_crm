@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const sendMailMock = vi.hoisted(() => vi.fn());
 vi.mock("../../../lib/mail", () => ({ sendMail: sendMailMock }));
 
-import { _resetContactRateLimitForTests, POST } from "./route";
+import { resetContactRateLimitForTests } from "../../../lib/contact-rate-limit";
+import { POST } from "./route";
 
 const ORIGIN = "http://localhost:3000";
 const makeReq = (body: unknown, headers: Record<string, string> = {}) =>
@@ -29,7 +30,7 @@ const valid = {
 describe("POST /api/contact (web)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    _resetContactRateLimitForTests();
+    resetContactRateLimitForTests();
     sendMailMock.mockResolvedValue(undefined);
     delete process.env["TURNSTILE_SECRET_KEY"];
   });

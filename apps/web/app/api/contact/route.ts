@@ -1,30 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isHoneypotTriggered, verifyTurnstileToken } from "@WBMSG/shared";
 import { clientIp, requireSameOrigin } from "../../../lib/auth/bff";
+import { checkContactIpRateLimit } from "../../../lib/contact-rate-limit";
 import { sendMail } from "../../../lib/mail";
 
 export const dynamic = "force-dynamic";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const RATE_LIMIT_MAX = 5;
-const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
-const rateBuckets = new Map<string, { count: number; resetAt: number }>();
-
-function checkIpRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const cur = rateBuckets.get(ip);
-  if (!cur || cur.resetAt < now) {
-    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
-    return true;
-  }
-  if (cur.count >= RATE_LIMIT_MAX) return false;
-  cur.count += 1;
-  return true;
-}
-
-export function _resetContactRateLimitForTests(): void {
-  rateBuckets.clear();
-}
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -35,7 +17,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const ip = clientIp(req) ?? "unknown";
-  if (!checkIpRateLimit(ip)) {
+  if (!checkContactIpRateLimit(ip)) {
     return NextResponse.json({ error: "Too many requests, please try again later." }, { status: 429 });
   }
 
