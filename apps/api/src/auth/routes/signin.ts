@@ -140,6 +140,7 @@ export const signinRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const startedAt = Date.now();
       if (typeof request.body.hp === "string" && request.body.hp.trim().length > 0) {
+        fastify.log.warn({ reason: "honeypot", route: "/signin/password" }, "bot check failed");
         return reply.status(400).send(BOT_CHECK_FAILED);
       }
       const { password, client, deviceId, turnstileToken } = request.body;
@@ -148,7 +149,7 @@ export const signinRoutes: FastifyPluginAsync = async (fastify) => {
         client === "mobile" && !request.headers["x-app-client"]
           ? { ...request.headers, "x-app-client": "mobile" }
           : request.headers;
-      if (!(await passesBotCheck(botHeaders, turnstileToken, ip, hitLimit))) {
+      if (!(await passesBotCheck(botHeaders, turnstileToken, ip, hitLimit, fastify.log))) {
         return reply.status(400).send(BOT_CHECK_FAILED);
       }
       const email = normalizeEmail(request.body.email);
@@ -312,9 +313,10 @@ export const signinRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       if (typeof request.body.hp === "string" && request.body.hp.trim().length > 0) {
+        fastify.log.warn({ reason: "honeypot", route: "/signin/code/request" }, "bot check failed");
         return reply.status(400).send(BOT_CHECK_FAILED);
       }
-      if (!(await passesBotCheck(request.headers, request.body.turnstileToken, authClientIp(request), hitLimit))) {
+      if (!(await passesBotCheck(request.headers, request.body.turnstileToken, authClientIp(request), hitLimit, fastify.log))) {
         return reply.status(400).send(BOT_CHECK_FAILED);
       }
       const email = normalizeEmail(request.body.email);

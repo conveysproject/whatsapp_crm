@@ -14,7 +14,42 @@ declare global {
   }
 }
 
-export const TURNSTILE_ENABLED = Boolean(process.env["NEXT_PUBLIC_TURNSTILE_SITE_KEY"]);
+export const TURNSTILE_ENABLED = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+
+/**
+ * Off-screen trap field ignored by screen readers and browser autofill/password managers.
+ * Uses `readOnly` until focus plus an unrecognized field name so Chrome's address/phone autofill never fills it.
+ */
+export function HoneypotField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}): JSX.Element {
+  const [locked, setLocked] = useState(true);
+  return (
+    <div
+      style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}
+      aria-hidden="true"
+    >
+      <input
+        type="text"
+        name="hp_field_x9"
+        tabIndex={-1}
+        autoComplete="off"
+        readOnly={locked}
+        onFocus={() => setLocked(false)}
+        data-lpignore="true"
+        data-1p-ignore="true"
+        data-bwignore="true"
+        data-form-type="other"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  );
+}
 
 /** Renders only when NEXT_PUBLIC_TURNSTILE_SITE_KEY is set. Tokens are single-use: bump resetKey after each request. */
 export function Turnstile({
@@ -24,7 +59,7 @@ export function Turnstile({
   onToken: (token: string | null) => void;
   resetKey?: number;
 }): JSX.Element | null {
-  const siteKey = process.env["NEXT_PUBLIC_TURNSTILE_SITE_KEY"];
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   const box = useRef<HTMLDivElement>(null);
   const cb = useRef(onToken);
   cb.current = onToken;

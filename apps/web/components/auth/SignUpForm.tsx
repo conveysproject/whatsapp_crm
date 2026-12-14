@@ -18,7 +18,7 @@ import {
 import { BusinessFields } from "./BusinessFields";
 import { CodeStep } from "./CodeStep";
 import { PhoneOtpField } from "./PhoneOtpField";
-import { TURNSTILE_ENABLED, Turnstile } from "./Turnstile";
+import { HoneypotField, TURNSTILE_ENABLED, Turnstile } from "./Turnstile";
 import { ErrorText, SubmitButton, TextField, styles } from "./fields";
 
 type Screen = "identity" | "business" | "code";
@@ -194,12 +194,7 @@ export function SignUpForm(): JSX.Element {
       <form onSubmit={(e) => void onCreate(e)} className="space-y-4">
         <h1 className={s.title}>Tell us about your business</h1>
         <BusinessFields values={business} errors={businessErrors} onChange={setBiz} />
-        <div
-          style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}
-          aria-hidden="true"
-        >
-          <input type="text" name="companyFax" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
-        </div>
+        <HoneypotField value={hp} onChange={setHp} />
         <Turnstile onToken={setToken} resetKey={tsKey} />
         <ErrorText message={error} theme="light" />
         <SubmitButton pending={pending} theme="light" disabled={TURNSTILE_ENABLED && !token}>

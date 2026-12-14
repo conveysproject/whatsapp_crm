@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type JSX } from "react";
-import { TURNSTILE_ENABLED, Turnstile } from "@/components/auth/Turnstile";
+import { HoneypotField, TURNSTILE_ENABLED, Turnstile } from "@/components/auth/Turnstile";
 import { ErrorText, SubmitButton, TextField, styles } from "@/components/auth/fields";
 
 export function ContactSupportForm(): JSX.Element {
@@ -66,12 +66,7 @@ export function ContactSupportForm(): JSX.Element {
 
   return (
     <form onSubmit={(e) => void onSubmit(e)} className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-5 not-prose">
-      <div
-        style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}
-        aria-hidden="true"
-      >
-        <input type="text" name="companyFax" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
-      </div>
+      <HoneypotField value={hp} onChange={setHp} />
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField id="contact-name" label="Your name" value={name} onChange={setName} autoComplete="name" theme="light" />
         <TextField id="contact-email" label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" theme="light" />

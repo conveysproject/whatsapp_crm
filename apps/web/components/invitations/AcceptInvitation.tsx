@@ -6,7 +6,7 @@ import Link from "next/link";
 import { BrandedShell } from "@/components/brand/BrandedShell";
 import { useBrandTitle } from "@/hooks/useBrandTitle";
 import { BrandLogo } from "@/components/brand/BrandLogo";
-import { TURNSTILE_ENABLED, Turnstile } from "@/components/auth/Turnstile";
+import { HoneypotField, TURNSTILE_ENABLED, Turnstile } from "@/components/auth/Turnstile";
 import { parseBrand, signInPath } from "@/lib/brand";
 import { invitationNextStep, signedInAcceptStep } from "@/lib/auth/invitation";
 
@@ -235,12 +235,7 @@ export function AcceptInvitation({ token, initialMeta = null }: { token: string;
               onChange={(e) => setPassword(e.target.value)}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
-            <div
-              style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}
-              aria-hidden="true"
-            >
-              <input type="text" name="companyFax" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
-            </div>
+            <HoneypotField value={hp} onChange={setHp} />
             <Turnstile onToken={setTurnstileToken} resetKey={tsKey} />
             {error && <p className="text-sm text-red-600">{error}</p>}
             {accountExists && (

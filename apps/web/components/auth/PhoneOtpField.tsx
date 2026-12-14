@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { JSX, KeyboardEvent } from "react";
 import { COUNTRY_DIAL_CODES } from "@WBMSG/shared";
 import { validatePhoneSelection } from "@/lib/auth/signup-steps";
-import { TURNSTILE_ENABLED, Turnstile } from "./Turnstile";
+import { HoneypotField, TURNSTILE_ENABLED, Turnstile } from "./Turnstile";
 import { ErrorText, styles } from "./fields";
 
 interface ApiErrorShape {
@@ -205,20 +205,7 @@ export function PhoneOtpField({
         )}
       </div>
 
-      {/* Honeypot input hidden off-screen to trap automated form bots */}
-      <div
-        style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}
-        aria-hidden="true"
-      >
-        <input
-          type="text"
-          name="companyFax"
-          tabIndex={-1}
-          autoComplete="off"
-          value={hp}
-          onChange={(e) => setHp(e.target.value)}
-        />
-      </div>
+      <HoneypotField value={hp} onChange={setHp} />
 
       <div className="flex gap-2">
         <select

@@ -3,7 +3,7 @@
 import { useState, type FormEvent, type JSX } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand/BrandLogo";
-import { TURNSTILE_ENABLED, Turnstile } from "@/components/auth/Turnstile";
+import { HoneypotField, TURNSTILE_ENABLED, Turnstile } from "@/components/auth/Turnstile";
 import { useBrand } from "@/hooks/useBrand";
 import { signInPath } from "@/lib/brand";
 import {
@@ -136,12 +136,7 @@ export function ClientAcceptView({
             <input type="email" value={meta.email} readOnly className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-500 cursor-not-allowed" />
             <input type="password" required placeholder="Password (min 8 characters)" autoComplete="new-password" minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
             {orgAndMobile}
-            <div
-              style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}
-              aria-hidden="true"
-            >
-              <input type="text" name="companyFax" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
-            </div>
+            <HoneypotField value={hp} onChange={setHp} />
             <Turnstile onToken={setTurnstileToken} resetKey={tsKey} />
             {(localError || error) && <p role="alert" className="text-sm text-red-600">{localError ?? error}</p>}
             <button type="submit" disabled={busy || !firstName.trim() || !lastName.trim() || !password || !organizationName.trim() || (TURNSTILE_ENABLED && !turnstileToken)} className={btn}>

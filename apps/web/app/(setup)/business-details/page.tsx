@@ -9,7 +9,7 @@ import { DEFAULT_COUNTRY_ISO } from "@WBMSG/shared";
 import { PublicNav } from "@/components/public/PublicNav";
 import { BusinessFields } from "@/components/auth/BusinessFields";
 import { PhoneOtpField } from "@/components/auth/PhoneOtpField";
-import { TURNSTILE_ENABLED, Turnstile } from "@/components/auth/Turnstile";
+import { HoneypotField, TURNSTILE_ENABLED, Turnstile } from "@/components/auth/Turnstile";
 import { bricolage, dmSans } from "@/lib/fonts";
 import { validateBusinessScreen, type BusinessValues, type FieldErrors } from "@/lib/auth/signup-steps";
 
@@ -367,12 +367,7 @@ export default function BusinessDetailsPage(): JSX.Element {
               onChange={patch => { setForm(f => ({ ...f, ...patch })); setErrors(er => { const n = { ...er }; for (const k of Object.keys(patch)) delete n[k as keyof FieldError]; return n; }); }}
             />
 
-            <div
-              style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}
-              aria-hidden="true"
-            >
-              <input type="text" name="companyFax" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
-            </div>
+            <HoneypotField value={hp} onChange={setHp} />
             <Turnstile onToken={setSubmitTurnstileToken} resetKey={submitTsKey} />
 
             {apiError && <div className="bd2-api-err">{apiError}</div>}

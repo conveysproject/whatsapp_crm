@@ -116,10 +116,11 @@ export const whatsappSigninRoutes: FastifyPluginAsync = async (fastify) => {
       if (!whatsappAuthConfig()) return reply.status(404).send(DISABLED);
       const startedAt = Date.now();
       if (isHoneypotTriggered(request.body.hp)) {
+        fastify.log.warn({ reason: "honeypot", route: "/signin/whatsapp/request" }, "bot check failed");
         return reply.status(400).send(BOT_CHECK_FAILED);
       }
       const ip = authClientIp(request);
-      if (!(await verifyTurnstile(request.body.turnstileToken, ip))) {
+      if (!(await verifyTurnstile(request.body.turnstileToken, ip, fastify.log))) {
         return reply.status(400).send(BOT_CHECK_FAILED);
       }
       const phone = toE164FromParts(request.body);
@@ -252,7 +253,7 @@ export const phoneRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       if (!whatsappAuthConfig()) return reply.status(404).send(DISABLED);
       const { accountId } = request.account!;
-      if (!(await verifyTurnstile(request.body.turnstileToken, authClientIp(request)))) {
+      if (!(await verifyTurnstile(request.body.turnstileToken, authClientIp(request), fastify.log))) {
         return reply.status(400).send(BOT_CHECK_FAILED);
       }
       const phone = toE164(request.body.phone);
@@ -381,10 +382,11 @@ export const signupPhoneRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       if (isHoneypotTriggered(request.body.hp)) {
+        fastify.log.warn({ reason: "honeypot", route: "/signup/phone/request" }, "bot check failed");
         return reply.status(400).send(BOT_CHECK_FAILED);
       }
       const ip = authClientIp(request);
-      if (!(await verifyTurnstile(request.body.turnstileToken, ip))) {
+      if (!(await verifyTurnstile(request.body.turnstileToken, ip, fastify.log))) {
         return reply.status(400).send(BOT_CHECK_FAILED);
       }
 
@@ -503,11 +505,12 @@ export const onboardingPhoneRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       if (isHoneypotTriggered(request.body.hp)) {
+        fastify.log.warn({ reason: "honeypot", route: "/onboarding/phone/request" }, "bot check failed");
         return reply.status(400).send(BOT_CHECK_FAILED);
       }
       const { accountId } = request.account!;
       const ip = authClientIp(request);
-      if (!(await verifyTurnstile(request.body.turnstileToken, ip))) {
+      if (!(await verifyTurnstile(request.body.turnstileToken, ip, fastify.log))) {
         return reply.status(400).send(BOT_CHECK_FAILED);
       }
 

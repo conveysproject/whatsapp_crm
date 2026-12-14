@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isHoneypotTriggered, verifyTurnstileToken } from "./turnstile.js";
+import { isHoneypotTriggered, verifyTurnstileDetailed, verifyTurnstileToken } from "./turnstile.js";
 
 describe("isHoneypotTriggered", () => {
   it("flags only non-empty strings", () => {
@@ -51,8 +51,22 @@ describe("verifyTurnstileToken", () => {
     fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ success: false }) });
     expect(await verifyTurnstileToken("tok_bad", undefined, "sec_arg")).toBe(false);
 
-    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ success: true }) });
-    expect(await verifyTurnstileToken("tok_http", undefined, "sec_arg")).toBe(false);
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 502, json: async () => ({ success: true }) });
+    expect(await verifyTurnstileDetailed("tok_http", undefined, "sec_arg")).toEqual({
+      ok: false,
+      reason: "http_error",
+      status: 502,
+    });
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ success: false, "error-codes": ["timeout-or-duplicate"] }),
+    });
+    expect(await verifyTurnstileDetailed("tok_dup", undefined, "sec_arg")).toEqual({
+      ok: false,
+      reason: "siteverify_rejected",
+      errorCodes: ["timeout-or-duplicate"],
+    });
 
     fetchMock.mockRejectedValueOnce(new Error("timeout"));
     expect(await verifyTurnstileToken("tok_err", undefined, "sec_arg")).toBe(false);

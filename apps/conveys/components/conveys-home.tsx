@@ -15,7 +15,7 @@ import {
   trackServiceCardClick,
 } from "@/lib/analytics";
 import { getBlogCover } from "@/lib/blog-media";
-import { TURNSTILE_ENABLED, Turnstile } from "@/components/turnstile";
+import { HoneypotField, TURNSTILE_ENABLED, Turnstile } from "@/components/turnstile";
 
 export interface FeaturedPostSummary {
   slug: string;
@@ -956,12 +956,7 @@ export function ConveysHome({
                         className="w-full resize-none rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-brand-cobalt focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400"
                       />
                     </div>
-                    <div
-                      style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}
-                      aria-hidden="true"
-                    >
-                      <input type="text" name="companyFax" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
-                    </div>
+                    <HoneypotField value={hp} onChange={setHp} />
                     <div className="sm:col-span-2">
                       <Turnstile onToken={setTurnstileToken} resetKey={tsKey} />
                     </div>

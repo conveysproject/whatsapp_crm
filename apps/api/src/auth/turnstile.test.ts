@@ -38,11 +38,19 @@ describe("verifyTurnstile", () => {
     expect(init.signal).toBeDefined();
   });
 
-  it("maps success:false, non-ok and network errors to false", async () => {
+  it("maps success:false, non-ok and network errors to false and logs diagnostics when provided", async () => {
     process.env.TURNSTILE_SECRET_KEY = "s";
-    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ success: false }) });
-    expect(await verifyTurnstile("tok", "1.1.1.1")).toBe(false);
-    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ success: true }) });
+    const warn = vi.fn();
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ success: false, "error-codes": ["timeout-or-duplicate"] }),
+    });
+    expect(await verifyTurnstile("tok", "1.1.1.1", { warn })).toBe(false);
+    expect(warn).toHaveBeenCalledWith(
+      { reason: "siteverify_rejected", errorCodes: ["timeout-or-duplicate"] },
+      "turnstile verification failed",
+    );
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ success: true }) });
     expect(await verifyTurnstile("tok", "1.1.1.1")).toBe(false);
     fetchMock.mockRejectedValueOnce(new DOMException("timeout", "TimeoutError"));
     expect(await verifyTurnstile("tok", "1.1.1.1")).toBe(false);

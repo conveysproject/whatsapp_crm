@@ -12,7 +12,7 @@ import { validatePhoneSelection } from "@/lib/auth/signup-steps";
 import { SocialButtons, useAuthMethods } from "./SocialButtons";
 import { CodeStep } from "./CodeStep";
 import { ResetPasswordForm } from "./ResetPasswordForm";
-import { TURNSTILE_ENABLED, Turnstile } from "./Turnstile";
+import { HoneypotField, TURNSTILE_ENABLED, Turnstile } from "./Turnstile";
 import { ErrorText, SubmitButton, TextField, styles } from "./fields";
 import type { Theme } from "./fields";
 
@@ -238,21 +238,7 @@ export function SignInForm({
     return null;
   }
 
-  const honeypot = (
-    <div
-      style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}
-      aria-hidden="true"
-    >
-      <input
-        type="text"
-        name="companyFax"
-        tabIndex={-1}
-        autoComplete="off"
-        value={hp}
-        onChange={(e) => setHp(e.target.value)}
-      />
-    </div>
-  );
+  const honeypot = <HoneypotField value={hp} onChange={setHp} />;
 
   if (view === "set_password") {
     return (
