@@ -7,6 +7,8 @@ export interface PendingSignup {
   passwordHash: string;
   firstName: string;
   lastName: string;
+  phoneE164: string;
+  phoneProofHash: string;
   business: BusinessInput;
 }
 
@@ -27,8 +29,19 @@ export async function loadPendingSignup(signupId: string): Promise<PendingSignup
     const v = JSON.parse(raw) as Record<string, unknown> | null;
     if (!v || typeof v !== "object") return null;
     const b = v["business"] as Record<string, unknown> | null;
-    if (!isStr(v["email"]) || !isStr(v["passwordHash"]) || !isStr(v["firstName"]) || !isStr(v["lastName"])) return null;
-    if (!b || typeof b !== "object" || !isStr(b["companyName"]) || !isStr(b["industry"]) || !isStr(b["revenue"])) return null;
+    if (
+      !isStr(v["email"]) ||
+      !isStr(v["passwordHash"]) ||
+      !isStr(v["firstName"]) ||
+      !isStr(v["lastName"]) ||
+      !isStr(v["phoneE164"]) ||
+      !isStr(v["phoneProofHash"])
+    ) {
+      return null;
+    }
+    if (!b || typeof b !== "object" || !isStr(b["companyName"]) || !isStr(b["industry"]) || !isStr(b["revenue"])) {
+      return null;
+    }
     return v as unknown as PendingSignup;
   } catch {
     return null;

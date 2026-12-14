@@ -21,7 +21,12 @@ const mockPrisma = {
 };
 
 const verifiedAccount = {
-  email: "a@x.com", firstName: "Ann", lastName: "Lee", emailVerifiedAt: new Date(),
+  email: "a@x.com",
+  firstName: "Ann",
+  lastName: "Lee",
+  emailVerifiedAt: new Date(),
+  phoneE164: "+918779506101",
+  phoneVerifiedAt: new Date(),
 };
 
 async function buildApp(): Promise<FastifyInstance> {
@@ -102,7 +107,7 @@ describe("POST /register", () => {
       expect(res.statusCode).toBe(200);
       expect(mockPrisma.authAccount.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "usr_a" } }));
       expect(mockPrisma.user.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ id: "usr_a", email: "a@x.com", fullName: "Ann Lee" }),
+        data: expect.objectContaining({ id: "usr_a", email: "a@x.com", fullName: "Ann Lee", mobileNumber: "+918779506101" }),
       });
     });
 
@@ -132,6 +137,22 @@ describe("POST /register", () => {
       });
       expect(res.statusCode).toBe(403);
       expect(res.json().error.code).toBe("EMAIL_NOT_VERIFIED");
+      expect(mockPrisma.organization.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["no phone", { ...verifiedAccount, phoneE164: null, phoneVerifiedAt: null }],
+      ["unverified phone", { ...verifiedAccount, phoneVerifiedAt: null }],
+    ])("rejects an account with %s with PHONE_NOT_VERIFIED", async (_n, account) => {
+      mockPrisma.authAccount.findUnique.mockResolvedValue(account);
+      const app = await buildApp();
+      const res = await app.inject({
+        method: "POST", url: "/register",
+        headers: { authorization: "Bearer t" },
+        payload: { companyName: "ACME", industry: "Tech", revenue: "1M" },
+      });
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.code).toBe("PHONE_NOT_VERIFIED");
       expect(mockPrisma.organization.create).not.toHaveBeenCalled();
     });
   });

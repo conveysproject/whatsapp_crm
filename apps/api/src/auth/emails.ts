@@ -22,6 +22,7 @@ const SUBJECTS: Record<CodePurpose, string> = {
   new_device: "Confirm a new device on WBMSG",
   password_reset: "Your WBMSG password reset code",
   phone_verify: "Your WBMSG phone verification code",
+  signup_phone: "Your WBMSG phone verification code",
 };
 
 const LEAD: Record<CodePurpose, string> = {
@@ -31,6 +32,7 @@ const LEAD: Record<CodePurpose, string> = {
   new_device: "Use this code to confirm a new device on your WBMSG account.",
   password_reset: "Use this code to reset your WBMSG password.",
   phone_verify: "Use this code to verify your phone number for WBMSG.",
+  signup_phone: "Use this code to verify your phone number for WBMSG.",
 };
 
 function wrap(body: string): string {

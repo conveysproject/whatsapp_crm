@@ -10,6 +10,8 @@ const data = {
   passwordHash: "$argon2id$x",
   firstName: "A",
   lastName: "B",
+  phoneE164: "+918779506101",
+  phoneProofHash: "proofhash_abc",
   business: { companyName: "Co", companyWebsite: "", companyLocation: "", industry: "i", subCategory: "", revenue: "r" },
 };
 
@@ -30,9 +32,11 @@ describe("pending signup store", () => {
       .mockResolvedValueOnce("{bad")
       .mockResolvedValueOnce(JSON.stringify({ ...data, passwordHash: 5 }))
       .mockResolvedValueOnce(JSON.stringify({ ...data, business: "x" }))
-      .mockResolvedValueOnce(JSON.stringify({ ...data, email: undefined }));
+      .mockResolvedValueOnce(JSON.stringify({ ...data, email: undefined }))
+      .mockResolvedValueOnce(JSON.stringify({ ...data, phoneE164: undefined }))
+      .mockResolvedValueOnce(JSON.stringify({ ...data, phoneProofHash: 123 }));
     expect(await loadPendingSignup("sid1")).toEqual(data);
-    for (let i = 0; i < 5; i++) expect(await loadPendingSignup("sid1")).toBeNull();
+    for (let i = 0; i < 7; i++) expect(await loadPendingSignup("sid1")).toBeNull();
   });
 
   it("deletes by signupId", async () => {

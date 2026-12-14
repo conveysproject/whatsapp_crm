@@ -32,6 +32,8 @@ interface Spec {
 const ACTIONS: Record<string, Spec> = {
   "sign-up": { api: "/v1/auth/signup" },
   "sign-up/verify": { api: "/v1/auth/signup/verify", client: true, cookies: true },
+  "sign-up/phone/request": { api: "/v1/auth/signup/phone/request" },
+  "sign-up/phone/verify": { api: "/v1/auth/signup/phone/verify" },
   "sign-in/password": { api: "/v1/auth/signin/password", client: true, device: true, cookies: true },
   "sign-in/new-device": { api: "/v1/auth/signin/new-device", client: true, cookies: true },
   "sign-in/code/request": { api: "/v1/auth/signin/code/request" },

@@ -2,7 +2,7 @@ import { getImpersonationCookie } from "@/lib/server-api";
 import { isImpersonationAdminPath } from "@/lib/impersonation";
 import { type NextRequest, NextResponse } from "next/server";
 import { COOKIE } from "@/lib/auth/config";
-import { clearSessionCookies, setSessionCookies } from "@/lib/auth/bff";
+import { bffClientHeaders, clearSessionCookies, setSessionCookies } from "@/lib/auth/bff";
 import { resolveProxyToken, type ProxyTokenResult } from "@/lib/auth/proxy-token";
 
 const API_URL = (process.env["API_URL"] ?? process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000").replace(/\/$/, "");
@@ -21,6 +21,9 @@ async function proxy(request: NextRequest, path: string[]): Promise<NextResponse
 
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
+  if (path[0] === "auth") {
+    for (const [k, v] of Object.entries(bffClientHeaders(request))) headers.set(k, v);
+  }
 
   // Real-admin calls (issue/elevate/revoke) never carry the impersonation token, even from the cookie.
   const adminImpersonationCall = isImpersonationAdminPath(`/v1/${path.join("/")}`);
@@ -39,9 +42,14 @@ async function proxy(request: NextRequest, path: string[]): Promise<NextResponse
   });
 
   const resBody = await res.arrayBuffer();
+  const outHeaders: Record<string, string> = {
+    "content-type": res.headers.get("content-type") ?? "application/json",
+  };
+  const retryAfter = res.headers.get("retry-after");
+  if (retryAfter) outHeaders["retry-after"] = retryAfter;
   const out = new NextResponse(resBody, {
     status: res.status,
-    headers: { "content-type": res.headers.get("content-type") ?? "application/json" },
+    headers: outHeaders,
   });
   if (session.rotated) setSessionCookies(out, session.rotated);
   else if (session.clear) clearSessionCookies(out);

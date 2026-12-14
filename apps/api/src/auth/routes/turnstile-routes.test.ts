@@ -6,10 +6,28 @@ const m = vi.hoisted(() => ({
   isLocked: vi.fn(),
   issueCode: vi.fn(),
   sendCodeEmail: vi.fn(),
+  sendConveysOtp: vi.fn(),
 }));
-vi.mock("../limits.js", () => ({ hitLimit: m.hitLimit, isLocked: m.isLocked, authClientIp: () => "9.9.9.9" }));
+vi.mock("../limits.js", () => ({
+  hitLimit: m.hitLimit,
+  acquireCooldown: vi.fn().mockResolvedValue({ acquired: true }),
+  isLocked: m.isLocked,
+  authClientIp: () => "9.9.9.9",
+}));
 vi.mock("../codes.js", () => ({ issueCode: m.issueCode, verifyCode: vi.fn() }));
 vi.mock("../emails.js", () => ({ sendCodeEmail: m.sendCodeEmail, sendPasswordChangedEmail: vi.fn() }));
+vi.mock("../whatsapp-codes.js", async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  sendConveysOtp: m.sendConveysOtp,
+}));
+vi.mock("../whatsapp-guard.js", () => ({
+  OTP_RESEND_COOLDOWN_SEC: 60,
+  checkWhatsappSendGuards: vi.fn().mockResolvedValue({ ok: true }),
+  checkPhoneVerifyIpLimit: vi.fn().mockResolvedValue(false),
+  createSignupPhoneProof: vi.fn().mockResolvedValue("p".repeat(44)),
+  verifySignupPhoneProof: vi.fn().mockResolvedValue({ ok: true, proofHash: "ph_1" }),
+  consumeSignupPhoneProof: vi.fn(),
+}));
 vi.mock("../sessions.js", () => ({ createSession: vi.fn(), revokeAllSessions: vi.fn() }));
 vi.mock("../pending-signup.js", () => ({
   savePendingSignup: vi.fn().mockResolvedValue("created"),
@@ -28,7 +46,19 @@ const prisma = {
 const fetchMock = vi.fn();
 
 const cases = [
-  { url: "/v1/auth/signup", body: { email: "a@x.com", password: "correct horse", firstName: "A", lastName: "B", business: { companyName: "Co", industry: "Retail", revenue: "1M" } } },
+  {
+    url: "/v1/auth/signup",
+    body: {
+      email: "a@x.com",
+      password: "correct horse",
+      firstName: "A",
+      lastName: "B",
+      phone: "+918779506101",
+      phoneVerificationToken: "p".repeat(44),
+      business: { companyName: "Co", industry: "Retail", revenue: "1M" },
+    },
+  },
+  { url: "/v1/auth/signup/phone/request", body: { countryIso: "IN", phone: "8779506101" } },
   { url: "/v1/auth/signin/code/request", body: { email: "a@x.com" } },
   { url: "/v1/auth/password/forgot", body: { email: "a@x.com" } },
 ];
@@ -66,6 +96,7 @@ describe("turnstile on request routes", () => {
         expect(prisma.authAccount.findUnique).not.toHaveBeenCalled();
         expect(prisma.authAccount.create).not.toHaveBeenCalled();
         expect(m.sendCodeEmail).not.toHaveBeenCalled();
+        expect(m.sendConveysOtp).not.toHaveBeenCalled();
       });
 
       it("failed verification -> 400, no db, no mail", async () => {
@@ -75,6 +106,7 @@ describe("turnstile on request routes", () => {
         expect(res.json().error.code).toBe("BOT_CHECK_FAILED");
         expect(prisma.authAccount.findUnique).not.toHaveBeenCalled();
         expect(m.sendCodeEmail).not.toHaveBeenCalled();
+        expect(m.sendConveysOtp).not.toHaveBeenCalled();
       });
 
       it("success -> 202 and the work runs", async () => {

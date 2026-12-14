@@ -1,12 +1,20 @@
 import type { FastifyPluginAsync } from "fastify";
+import { maskPhoneE164 } from "@WBMSG/shared";
 import { requireAccountSession } from "../account-auth.js";
 import { issueCode, verifyCode } from "../codes.js";
 import { authClientIp, hitLimit, isLocked } from "../limits.js";
-import { toE164 } from "../phone.js";
+import { toE164, toE164FromParts } from "../phone.js";
 import { BOT_CHECK_FAILED, verifyTurnstile } from "../turnstile.js";
 import { startUserSession } from "../user-session.js";
 import { lockAccount } from "../account-lock.js";
-import { sendWhatsappCode, whatsappAuthConfig, whatsappDailyCapHit } from "../whatsapp-codes.js";
+import { sendConveysOtp, sendWhatsappCode, whatsappAuthConfig, whatsappDailyCapHit } from "../whatsapp-codes.js";
+import {
+  OTP_RESEND_COOLDOWN_SEC,
+  checkPhoneVerifyIpLimit,
+  checkWhatsappSendGuards,
+  createSignupPhoneProof,
+  type WhatsappGuardDenial,
+} from "../whatsapp-guard.js";
 import { UNAVAILABLE, logAttempt, padTo, userRow } from "./signin.js";
 
 const DISABLED = { error: { code: "FEATURE_DISABLED", message: "WhatsApp sign-in is not available." } };
@@ -39,6 +47,30 @@ const LAST_METHOD = {
 
 const PHONE = { type: "string", minLength: 4, maxLength: 40 } as const;
 const CODE = { type: "string", minLength: 1, maxLength: 16 } as const;
+
+const PHONE_PARTS_PROPS = {
+  phone: PHONE,
+  countryIso: { type: "string", minLength: 2, maxLength: 4 },
+  countryCode: { type: "string", minLength: 1, maxLength: 8 },
+} as const;
+
+function guardDenialBody(denial: WhatsappGuardDenial): { error: { code: string; message: string; retryAfterSeconds?: number } } {
+  if (denial.reason === "cooldown") {
+    return {
+      error: {
+        code: "OTP_COOLDOWN",
+        message: `Please wait ${denial.retryAfterSec} seconds before requesting another code.`,
+        retryAfterSeconds: denial.retryAfterSec,
+      },
+    };
+  }
+  if (denial.reason === "global_spike" || denial.reason === "daily_cap") {
+    return LATER;
+  }
+  return RATE_LIMITED;
+}
+
+const isHoneypotTriggered = (hp: unknown): boolean => typeof hp === "string" && hp.trim().length > 0;
 
 /** Background WhatsApp sends in flight; tests await them via settleWhatsappWork(). */
 const pendingWork = new Set<Promise<void>>();
@@ -271,4 +303,275 @@ export const phoneRoutes: FastifyPluginAsync = async (fastify) => {
     if (outcome === "last") return reply.status(409).send(LAST_METHOD);
     return reply.send({ ok: true });
   });
+};
+
+interface PhoneOtpRequestBody {
+  phone: string;
+  countryIso?: string;
+  countryCode?: string;
+  turnstileToken?: string;
+  hp?: string;
+}
+
+interface PhoneOtpConfirmBody {
+  phone: string;
+  countryIso?: string;
+  countryCode?: string;
+  code: string;
+}
+
+/** Public (credential-limited): pre-signup WhatsApp OTP sent via Conveys Meta WABA. */
+export const signupPhoneRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.post<{ Body: PhoneOtpRequestBody }>(
+    "/signup/phone/request",
+    {
+      config: { public: true },
+      schema: {
+        body: {
+          type: "object",
+          required: ["phone"],
+          properties: {
+            ...PHONE_PARTS_PROPS,
+            turnstileToken: { type: "string", maxLength: 2048 },
+            hp: { type: "string", maxLength: 256 },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request, reply) => {
+      const startedAt = Date.now();
+      if (isHoneypotTriggered(request.body.hp)) {
+        return reply.status(400).send(BOT_CHECK_FAILED);
+      }
+      const ip = authClientIp(request);
+      if (!(await verifyTurnstile(request.body.turnstileToken, ip))) {
+        return reply.status(400).send(BOT_CHECK_FAILED);
+      }
+
+      const phoneE164 = toE164FromParts(request.body);
+      if (!phoneE164) return reply.status(400).send(INVALID_PHONE);
+
+      const guard = await checkWhatsappSendGuards({ ip, phoneE164 });
+      if (!guard.ok) {
+        return reply
+          .header("retry-after", String(guard.retryAfterSec))
+          .status(429)
+          .send(guardDenialBody(guard));
+      }
+
+      // Anti-enumeration & anti-spam: never reveal or message an already-verified number during public signup.
+      const existing = await fastify.prisma.authAccount.findUnique({
+        where: { phoneE164 },
+        select: { id: true, phoneVerifiedAt: true },
+      });
+      if (existing?.phoneVerifiedAt) {
+        await padTo(startedAt);
+        return reply.status(202).send({ ok: true, cooldownSeconds: OTP_RESEND_COOLDOWN_SEC });
+      }
+
+      const issued = await issueCode(fastify.prisma, { purpose: "signup_phone", target: phoneE164 });
+      if ("error" in issued) {
+        return reply.header("retry-after", "60").status(429).send(RATE_LIMITED);
+      }
+
+      try {
+        await sendConveysOtp(fastify.prisma, phoneE164, issued.code, "signup_phone");
+      } catch (err) {
+        fastify.log.warn(
+          { err: err instanceof Error ? err.name : "unknown", phone: maskPhoneE164(phoneE164) },
+          "signup whatsapp otp send failed",
+        );
+        return reply.status(502).send(SEND_FAILED);
+      }
+
+      return reply.status(202).send({ ok: true, phoneE164, cooldownSeconds: OTP_RESEND_COOLDOWN_SEC });
+    },
+  );
+
+  fastify.post<{ Body: PhoneOtpConfirmBody }>(
+    "/signup/phone/verify",
+    {
+      config: { public: true },
+      schema: {
+        body: {
+          type: "object",
+          required: ["phone", "code"],
+          properties: {
+            ...PHONE_PARTS_PROPS,
+            code: CODE,
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request, reply) => {
+      const startedAt = Date.now();
+      const ip = authClientIp(request);
+      if (await checkPhoneVerifyIpLimit(ip)) {
+        return reply.status(429).send(RATE_LIMITED);
+      }
+
+      const fail = async () => {
+        await padTo(startedAt);
+        return reply.status(400).send(INVALID_CODE);
+      };
+
+      const phoneE164 = toE164FromParts(request.body);
+      if (!phoneE164) return fail();
+
+      const result = await verifyCode(fastify.prisma, {
+        purpose: "signup_phone",
+        target: phoneE164,
+        code: request.body.code.trim(),
+      });
+      if (!result.ok) return fail();
+
+      const existing = await fastify.prisma.authAccount.findUnique({
+        where: { phoneE164 },
+        select: { phoneVerifiedAt: true },
+      });
+      if (existing?.phoneVerifiedAt) return fail();
+
+      const phoneVerificationToken = await createSignupPhoneProof(phoneE164);
+      return reply.send({ ok: true, phoneE164, phoneVerificationToken });
+    },
+  );
+};
+
+/**
+ * Authenticated (account session): verify mobile number via Conveys Meta OTP during /business-details onboarding
+ * (covers Google / Facebook OAuth signups before workspace creation).
+ */
+export const onboardingPhoneRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.post<{ Body: PhoneOtpRequestBody }>(
+    "/onboarding/phone/request",
+    {
+      config: { public: true },
+      preHandler: requireAccountSession,
+      schema: {
+        body: {
+          type: "object",
+          required: ["phone"],
+          properties: {
+            ...PHONE_PARTS_PROPS,
+            turnstileToken: { type: "string", maxLength: 2048 },
+            hp: { type: "string", maxLength: 256 },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request, reply) => {
+      if (isHoneypotTriggered(request.body.hp)) {
+        return reply.status(400).send(BOT_CHECK_FAILED);
+      }
+      const { accountId } = request.account!;
+      const ip = authClientIp(request);
+      if (!(await verifyTurnstile(request.body.turnstileToken, ip))) {
+        return reply.status(400).send(BOT_CHECK_FAILED);
+      }
+
+      const phoneE164 = toE164FromParts(request.body);
+      if (!phoneE164) return reply.status(400).send(INVALID_PHONE);
+
+      const guard = await checkWhatsappSendGuards({ ip, phoneE164, accountId });
+      if (!guard.ok) {
+        return reply
+          .header("retry-after", String(guard.retryAfterSec))
+          .status(429)
+          .send(guardDenialBody(guard));
+      }
+
+      const owner = await fastify.prisma.authAccount.findUnique({
+        where: { phoneE164 },
+        select: { id: true, phoneVerifiedAt: true },
+      });
+      if (owner && owner.id !== accountId && owner.phoneVerifiedAt) {
+        return reply.status(409).send(PHONE_IN_USE);
+      }
+
+      const issued = await issueCode(fastify.prisma, { purpose: "phone_verify", target: phoneE164, accountId });
+      if ("error" in issued) {
+        return reply.header("retry-after", "60").status(429).send(RATE_LIMITED);
+      }
+
+      try {
+        await sendConveysOtp(fastify.prisma, phoneE164, issued.code, "phone_verify");
+      } catch (err) {
+        fastify.log.warn(
+          { err: err instanceof Error ? err.name : "unknown", phone: maskPhoneE164(phoneE164) },
+          "onboarding whatsapp otp send failed",
+        );
+        return reply.status(502).send(SEND_FAILED);
+      }
+
+      return reply.send({ ok: true, phoneE164, cooldownSeconds: OTP_RESEND_COOLDOWN_SEC });
+    },
+  );
+
+  fastify.post<{ Body: PhoneOtpConfirmBody }>(
+    "/onboarding/phone/confirm",
+    {
+      config: { public: true },
+      preHandler: requireAccountSession,
+      schema: {
+        body: {
+          type: "object",
+          required: ["phone", "code"],
+          properties: {
+            ...PHONE_PARTS_PROPS,
+            code: CODE,
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request, reply) => {
+      const startedAt = Date.now();
+      const { accountId } = request.account!;
+      const ip = authClientIp(request);
+      if (await checkPhoneVerifyIpLimit(ip)) {
+        return reply.status(429).send(RATE_LIMITED);
+      }
+
+      const phoneE164 = toE164FromParts(request.body);
+      if (!phoneE164) {
+        await padTo(startedAt);
+        return reply.status(400).send(INVALID_CODE);
+      }
+
+      const result = await verifyCode(fastify.prisma, {
+        purpose: "phone_verify",
+        target: phoneE164,
+        code: request.body.code.trim(),
+      });
+      if (!result.ok || result.accountId !== accountId) {
+        await padTo(startedAt);
+        return reply.status(400).send(INVALID_CODE);
+      }
+
+      try {
+        await fastify.prisma.$transaction(async (tx) => {
+          await tx.authAccount.updateMany({
+            where: { phoneE164, phoneVerifiedAt: null, NOT: { id: accountId } },
+            data: { phoneE164: null },
+          });
+          await tx.authAccount.update({
+            where: { id: accountId },
+            data: { phoneE164, phoneVerifiedAt: new Date() },
+          });
+          await tx.user.updateMany({
+            where: { id: accountId },
+            data: { mobileNumber: phoneE164 },
+          });
+        });
+      } catch (err) {
+        if (isP2002(err)) return reply.status(409).send(PHONE_IN_USE);
+        throw err;
+      }
+
+      return reply.send({ ok: true, phone: { e164: phoneE164, verified: true } });
+    },
+  );
 };

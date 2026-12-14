@@ -34,6 +34,7 @@ const r = vi.hoisted(() => {
       return n;
     },
     exists: async (k: string) => (store.has(k) ? 1 : 0),
+    ttl: async (k: string) => (store.has(k) ? 55 : -2),
     del: async (...keys: string[]) => {
       let c = 0;
       for (const k of keys) if (store.delete(k)) c++;
@@ -44,15 +45,22 @@ const r = vi.hoisted(() => {
 });
 vi.mock("../lib/redis.js", () => ({ redis: r.redis }));
 
-// ---------- captured mail ----------
+// ---------- captured mail & whatsapp ----------
 const mail = vi.hoisted(() => ({
   codes: [] as { to: string; purpose: string; code: string }[],
+  waCodes: [] as { phone: string; purpose: string; code: string }[],
 }));
 vi.mock("./emails.js", () => ({
   sendCodeEmail: vi.fn(async (to: string, purpose: string, code: string) => {
     mail.codes.push({ to, purpose, code });
   }),
   sendPasswordChangedEmail: vi.fn(async () => undefined),
+}));
+vi.mock("./whatsapp-codes.js", async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  sendConveysOtp: vi.fn(async (_db: unknown, phone: string, code: string, purpose = "signup_phone") => {
+    mail.waCodes.push({ phone, purpose, code });
+  }),
 }));
 
 // Workspace rows are covered by create-workspace tests; here it only needs to succeed inside the transaction.
@@ -207,11 +215,25 @@ const lastCode = (purpose: string) => [...mail.codes].reverse().find((c) => c.pu
 const newSession = (accountId = "usr_known", client: "web" | "mobile" | "admin" = "web") =>
   createSession(db as any, { accountId, client, typ: client === "admin" ? "admin" : "user" });
 
+async function verifySignupPhone(app: FastifyInstance, phone = "+919876543210") {
+  const reqRes = await post(app, "/signup/phone/request", { phone });
+  expect(reqRes.statusCode).toBe(202);
+  const otp = [...mail.waCodes].reverse().find((c) => c.phone === phone)?.code ?? "";
+  expect(otp).toMatch(/^\d{6}$/);
+  const verRes = await post(app, "/signup/phone/verify", { phone, code: otp });
+  expect(verRes.statusCode).toBe(200);
+  return {
+    phone: verRes.json().phoneE164 as string,
+    phoneVerificationToken: verRes.json().phoneVerificationToken as string,
+  };
+}
+
 describe("auth abuse suite", () => {
   let app: FastifyInstance;
   beforeEach(async () => {
     r.store.clear();
     mail.codes.length = 0;
+    mail.waCodes.length = 0;
     db = makePrisma();
     resetTokenKeysForTests();
     app = await build();
@@ -224,7 +246,8 @@ describe("auth abuse suite", () => {
     it("signup: known (verified and unverified) and unknown emails answer byte-identically", async () => {
       seed();
       seed({ id: "usr_unv", email: "unverified@example.com", emailVerifiedAt: null });
-      const body = { password: "longenough1", firstName: "A", lastName: "B", business: { companyName: "Co", industry: "Retail", revenue: "1M" } };
+      const phoneProof = await verifySignupPhone(app);
+      const body = { password: "longenough1", firstName: "A", lastName: "B", ...phoneProof, business: { companyName: "Co", industry: "Retail", revenue: "1M" } };
       const unknown = await post(app, "/signup", { email: "nobody@example.com", ...body });
       const verified = await post(app, "/signup", { email: "known@example.com", ...body });
       const unverified = await post(app, "/signup", { email: "unverified@example.com", ...body });
@@ -381,11 +404,13 @@ describe("auth abuse suite", () => {
 
   describe("one-time codes", () => {
     it("a signup code cannot be replayed", async () => {
+      const phoneProof = await verifySignupPhone(app);
       const started = await post(app, "/signup", {
         email: "new@example.com",
         password: "longenough1",
         firstName: "A",
         lastName: "B",
+        ...phoneProof,
         business: { companyName: "Co", industry: "Retail", revenue: "1M" },
       });
       await settleSignupWork();
@@ -402,9 +427,11 @@ describe("auth abuse suite", () => {
     it("attacker signs up first with the victim's email: the victim's own sign-up wins with the victim's password", async () => {
       const biz = { companyName: "Co", industry: "Retail", revenue: "1M" };
       const email = "victim@example.com";
-      const attacker = await post(app, "/signup", { email, password: "attacker-pass-1", firstName: "Eve", lastName: "X", business: biz });
+      const attackerPhone = await verifySignupPhone(app, "+919876543211");
+      const victimPhone = await verifySignupPhone(app, "+919876543212");
+      const attacker = await post(app, "/signup", { email, password: "attacker-pass-1", firstName: "Eve", lastName: "X", ...attackerPhone, business: biz });
       await settleSignupWork();
-      const victim = await post(app, "/signup", { email, password: "victim-pass-22", firstName: "Vic", lastName: "Tim", business: biz });
+      const victim = await post(app, "/signup", { email, password: "victim-pass-22", firstName: "Vic", lastName: "Tim", ...victimPhone, business: biz });
       await settleSignupWork();
       expect(attacker.json().signupId).not.toBe(victim.json().signupId);
       const code = lastCode("email_verify")!; // the latest code, mailed to the victim's inbox
@@ -415,6 +442,7 @@ describe("auth abuse suite", () => {
       expect(res.statusCode).toBe(200);
       const account = db.authAccount.rows.find((a: Row) => a.email === email)!;
       expect(account.firstName).toBe("Vic");
+      expect(account.phoneE164).toBe(victimPhone.phone);
       const { verifyPassword } = await import("./password.js");
       expect((await verifyPassword("victim-pass-22", account.passwordHash)).ok).toBe(true);
       expect((await verifyPassword("attacker-pass-1", account.passwordHash)).ok).toBe(false);
@@ -422,13 +450,76 @@ describe("auth abuse suite", () => {
 
     it("a signupId from another email cannot be used to verify", async () => {
       const biz = { companyName: "Co", industry: "Retail", revenue: "1M" };
-      const other = await post(app, "/signup", { email: "other@example.com", password: "other-pass-123", firstName: "O", lastName: "T", business: biz });
-      await post(app, "/signup", { email: "victim@example.com", password: "victim-pass-22", firstName: "V", lastName: "T", business: biz });
+      const p1 = await verifySignupPhone(app, "+919876543213");
+      const p2 = await verifySignupPhone(app, "+919876543214");
+      const other = await post(app, "/signup", { email: "other@example.com", password: "other-pass-123", firstName: "O", lastName: "T", ...p1, business: biz });
+      await post(app, "/signup", { email: "victim@example.com", password: "victim-pass-22", firstName: "V", lastName: "T", ...p2, business: biz });
       await settleSignupWork();
       const code = lastCode("email_verify")!;
       const res = await post(app, "/signup/verify", { signupId: other.json().signupId, email: "victim@example.com", code, client: "web" });
       expect(res.statusCode).toBe(400);
       expect(db.authAccount.rows.find((a: Row) => a.email === "victim@example.com")).toBeUndefined();
+    });
+
+    it("WhatsApp signup OTP enforces 60s cooldown, IP flooding, forged proofs, and single-use consumption", async () => {
+      const phone = "+919876543215";
+      expect((await post(app, "/signup/phone/request", { phone })).statusCode).toBe(202);
+      const cd = await post(app, "/signup/phone/request", { phone });
+      expect(cd.statusCode).toBe(429);
+      expect(cd.json().error.code).toBe("OTP_COOLDOWN");
+
+      // IP burst limit (5 across distinct numbers per 10m)
+      for (let i = 0; i < 3; i++) {
+        expect((await post(app, "/signup/phone/request", { phone: `+91987654322${i}` })).statusCode).toBe(202);
+      }
+      const flooded = await post(app, "/signup/phone/request", { phone: "+919876543229" });
+      expect(flooded.statusCode).toBe(429);
+
+      // Verify first phone and test cross-phone + post-verify proof replay
+      const otp = [...mail.waCodes].find((c) => c.phone === phone)!.code;
+      const ver = await post(app, "/signup/phone/verify", { phone, code: otp });
+      expect(ver.statusCode).toBe(200);
+      const token = ver.json().phoneVerificationToken as string;
+      const biz = { companyName: "Co", industry: "Retail", revenue: "1M" };
+
+      const crossPhone = await post(app, "/signup", {
+        email: "cross@example.com",
+        password: "longenough1",
+        firstName: "A",
+        lastName: "B",
+        phone: "+919876543299",
+        phoneVerificationToken: token,
+        business: biz,
+      });
+      expect(crossPhone.statusCode).toBe(400);
+      expect(crossPhone.json().error.code).toBe("PHONE_NOT_VERIFIED");
+
+      const okSignup = await post(app, "/signup", {
+        email: "real@example.com",
+        password: "longenough1",
+        firstName: "A",
+        lastName: "B",
+        phone,
+        phoneVerificationToken: token,
+        business: biz,
+      });
+      await settleSignupWork();
+      expect(okSignup.statusCode).toBe(202);
+      const emailCode = lastCode("email_verify")!;
+      expect((await post(app, "/signup/verify", { signupId: okSignup.json().signupId, email: "real@example.com", code: emailCode, client: "web" })).statusCode).toBe(200);
+
+      // Token is consumed once signup finishes and cannot start another signup.
+      const replayProof = await post(app, "/signup", {
+        email: "replay@example.com",
+        password: "longenough1",
+        firstName: "A",
+        lastName: "B",
+        phone,
+        phoneVerificationToken: token,
+        business: biz,
+      });
+      expect(replayProof.statusCode).toBe(400);
+      expect(replayProof.json().error.code).toBe("PHONE_NOT_VERIFIED");
     });
 
     it("a password-reset code is rejected by signup/verify, signin/code/verify and new-device (cross-purpose)", async () => {

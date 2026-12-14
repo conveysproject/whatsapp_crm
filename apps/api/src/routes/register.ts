@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { verifyBearer } from "../auth/identity.js";
+import { authClientIp } from "../auth/limits.js";
 import { BUSINESS_SCHEMA, createWorkspace } from "../lib/create-workspace.js";
 
 interface RegisterBody {
@@ -25,9 +26,9 @@ export const registerRouter: FastifyPluginAsync = async (fastify) => {
         rateLimit: {
           max: 5,
           timeWindow: "1 hour",
-          // Keyed by IP (no auth on public route). Prevents mass org creation
+          // Keyed by real client IP (no auth on public route). Prevents mass org creation
           // even if attacker rotates tokens from a single machine.
-          keyGenerator: (req) => `register:${req.ip}`,
+          keyGenerator: (req) => `register:${authClientIp(req)}`,
         },
       },
       schema: {
@@ -61,7 +62,7 @@ export const registerRouter: FastifyPluginAsync = async (fastify) => {
       // Identity comes from the verified account, never from the request body.
       const account = await fastify.prisma.authAccount.findUnique({
         where: { id: userId },
-        select: { email: true, firstName: true, lastName: true, emailVerifiedAt: true },
+        select: { email: true, firstName: true, lastName: true, emailVerifiedAt: true, phoneE164: true, phoneVerifiedAt: true },
       });
       if (!account || !account.emailVerifiedAt) {
         return reply.status(403).send({
@@ -121,11 +122,20 @@ export const registerRouter: FastifyPluginAsync = async (fastify) => {
           },
         });
       } else {
+        if (!account.phoneVerifiedAt || !account.phoneE164) {
+          return reply.status(403).send({
+            error: {
+              code: "PHONE_NOT_VERIFIED",
+              message: "Verify your mobile number with WhatsApp before setting up your business.",
+            },
+          });
+        }
         // First-time: create org + user
         ({ organizationId } = await createWorkspace(fastify.prisma, {
           userId,
           email,
           fullName,
+          mobileNumber: account.phoneE164,
           business: { companyName, companyWebsite, companyLocation, industry, subCategory, revenue },
         }));
       }

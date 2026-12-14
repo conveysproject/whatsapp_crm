@@ -43,21 +43,26 @@ export function resetBffWarningForTests(): void {
   warnedShortSecret = false;
 }
 
-export async function callAuthApi(
-  path: string,
-  init: { method: string; body?: unknown; req: Request; bearer?: string },
-): Promise<Response> {
-  const headers: Record<string, string> = { accept: "application/json" };
-  if (init.body !== undefined) headers["content-type"] = "application/json";
+export function bffClientHeaders(req: Request): Record<string, string> {
+  const headers: Record<string, string> = {};
   const secret = process.env["AUTH_BFF_SECRET"];
   if (secret) {
     warnIfShortSecret(secret);
     headers["x-wbmsg-bff"] = secret;
   }
-  const ip = clientIp(init.req);
+  const ip = clientIp(req);
   if (ip) headers["x-wbmsg-client-ip"] = ip;
-  const ua = init.req.headers.get("user-agent");
+  const ua = req.headers.get("user-agent");
   if (ua) headers["user-agent"] = ua;
+  return headers;
+}
+
+export async function callAuthApi(
+  path: string,
+  init: { method: string; body?: unknown; req: Request; bearer?: string },
+): Promise<Response> {
+  const headers: Record<string, string> = { accept: "application/json", ...bffClientHeaders(init.req) };
+  if (init.body !== undefined) headers["content-type"] = "application/json";
   if (init.bearer) headers["authorization"] = `Bearer ${init.bearer}`;
   return fetch(`${apiBaseUrl()}${path}`, {
     method: init.method,

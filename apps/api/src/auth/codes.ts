@@ -8,7 +8,8 @@ export type CodePurpose =
   | "signin_whatsapp"
   | "new_device"
   | "password_reset"
-  | "phone_verify";
+  | "phone_verify"
+  | "signup_phone";
 
 export type VerifyResult =
   | { ok: true; accountId: string | null; target: string }
@@ -29,7 +30,7 @@ function pepper(): string {
   return p;
 }
 
-const PHONE_PURPOSES: ReadonlySet<CodePurpose> = new Set(["signin_whatsapp", "phone_verify"]);
+const PHONE_PURPOSES: ReadonlySet<CodePurpose> = new Set(["signin_whatsapp", "phone_verify", "signup_phone"]);
 
 function canonicalTarget(purpose: CodePurpose, target: string): string {
   return PHONE_PURPOSES.has(purpose) ? target.trim() : normalizeEmail(target);

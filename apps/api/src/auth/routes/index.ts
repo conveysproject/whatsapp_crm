@@ -8,7 +8,7 @@ import { securityRoutes } from "./security.js";
 import { invitationAcceptRoutes } from "./invitations.js";
 import { clientInvitationAcceptRoutes } from "./client-invitations.js";
 import { passwordChangeRoutes, passwordRoutes } from "./password.js";
-import { phoneRoutes, whatsappSigninRoutes } from "./whatsapp.js";
+import { phoneRoutes, signupPhoneRoutes, onboardingPhoneRoutes, whatsappSigninRoutes } from "./whatsapp.js";
 import { methodsRoutes, oauthAccountRoutes, oauthRoutes } from "./oauth.js";
 
 /** Credential/code endpoints: 20 requests / 10 min per IP. onRequest so it also covers malformed bodies. */
@@ -22,6 +22,7 @@ const credentialRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   await fastify.register(signupRoutes);
+  await fastify.register(signupPhoneRoutes);
   await fastify.register(signinRoutes);
   await fastify.register(passwordRoutes);
   await fastify.register(invitationAcceptRoutes);
@@ -37,6 +38,7 @@ export const authRouter: FastifyPluginAsync = async (fastify) => {
   await fastify.register(passwordChangeRoutes);
   await fastify.register(securityRoutes);
   await fastify.register(phoneRoutes);
+  await fastify.register(onboardingPhoneRoutes);
   await fastify.register(oauthAccountRoutes);
   // Public key set: no credentials involved, so no credential limiter.
   await fastify.register(jwksRoutes);

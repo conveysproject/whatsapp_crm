@@ -12,6 +12,20 @@ export async function hitLimit(key: string, max: number, windowSec: number): Pro
   return n > max;
 }
 
+/**
+ * Atomically acquires a cooldown key for `ttlSec` seconds.
+ * Returns `{ acquired: true }` on success, or `{ acquired: false, retryAfterSec }` when already cooling down.
+ */
+export async function acquireCooldown(
+  key: string,
+  ttlSec: number,
+): Promise<{ acquired: true } | { acquired: false; retryAfterSec: number }> {
+  const res = await redis.set(key, "1", "EX", ttlSec, "NX");
+  if (res === "OK") return { acquired: true };
+  const ttl = typeof redis.ttl === "function" ? await redis.ttl(key) : ttlSec;
+  return { acquired: false, retryAfterSec: ttl > 0 ? ttl : ttlSec };
+}
+
 function header(request: FastifyRequest, name: string): string | undefined {
   const v = request.headers[name];
   return Array.isArray(v) ? v[0] : v;

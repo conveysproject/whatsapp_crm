@@ -131,6 +131,37 @@ describe("BFF auth routes", () => {
     expect(res.cookies.getAll()).toHaveLength(0);
   });
 
+  it("sign-up/phone/request and sign-up/phone/verify proxy cleanly with BFF headers, same-origin check, and Retry-After", async () => {
+    expect((await post("sign-up/phone/request", {}, { origin: "https://evil.example" })).status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: { code: "OTP_COOLDOWN", message: "wait", retryAfterSeconds: 47 } }), {
+        status: 429,
+        headers: { "content-type": "application/json", "retry-after": "47" },
+      }),
+    );
+    const cd = await post(
+      "sign-up/phone/request",
+      { countryIso: "IN", phone: "8779506101" },
+      { "x-forwarded-for": "1.2.3.4" },
+    );
+    expect(cd.status).toBe(429);
+    expect(cd.headers.get("retry-after")).toBe("47");
+    expect(fetchMock.mock.calls[0]![0]).toBe("http://api.test/v1/auth/signup/phone/request");
+    expect((fetchMock.mock.calls[0]![1] as RequestInit).headers).toMatchObject({
+      "x-wbmsg-bff": "bffsecret",
+      "x-wbmsg-client-ip": "1.2.3.4",
+    });
+
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, phoneE164: "+918779506101", phoneVerificationToken: "tok" }));
+    const ver = await post("sign-up/phone/verify", { countryIso: "IN", phone: "8779506101", code: "123456" });
+    expect(ver.status).toBe(200);
+    expect(fetchMock.mock.calls[1]![0]).toBe("http://api.test/v1/auth/signup/phone/verify");
+    expect(ver.cookies.getAll()).toHaveLength(0);
+    expect(await ver.json()).toEqual({ ok: true, phoneE164: "+918779506101", phoneVerificationToken: "tok" });
+  });
+
   it("maps upstream network failure to 503", async () => {
     fetchMock.mockRejectedValue(new Error("down"));
     const res = await post("sign-up", {});

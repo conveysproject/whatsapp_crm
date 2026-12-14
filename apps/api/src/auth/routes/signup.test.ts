@@ -13,12 +13,28 @@ const m = vi.hoisted(() => ({
   loadPending: vi.fn(),
   deletePending: vi.fn(),
   createWorkspace: vi.fn(),
+  verifyTurnstile: vi.fn(),
+  verifyPhoneProof: vi.fn(),
+  consumePhoneProof: vi.fn(),
 }));
-vi.mock("../limits.js", () => ({ hitLimit: m.hitLimit, isLocked: m.isLocked, authClientIp: () => "9.9.9.9" }));
+vi.mock("../limits.js", () => ({
+  hitLimit: m.hitLimit,
+  acquireCooldown: vi.fn().mockResolvedValue({ acquired: true }),
+  isLocked: m.isLocked,
+  authClientIp: () => "9.9.9.9",
+}));
 vi.mock("../codes.js", () => ({ issueCode: m.issueCode, verifyCode: m.verifyCode }));
 vi.mock("../emails.js", () => ({ sendCodeEmail: m.sendCodeEmail }));
 vi.mock("../sessions.js", () => ({ createSession: m.createSession }));
 vi.mock("../devices.js", () => ({ trustDevice: m.trustDevice }));
+vi.mock("../turnstile.js", () => ({
+  verifyTurnstile: m.verifyTurnstile,
+  BOT_CHECK_FAILED: { error: { code: "BOT_CHECK_FAILED", message: "Please complete the check and try again." } },
+}));
+vi.mock("../whatsapp-guard.js", () => ({
+  verifySignupPhoneProof: m.verifyPhoneProof,
+  consumeSignupPhoneProof: m.consumePhoneProof,
+}));
 vi.mock("../pending-signup.js", () => ({
   savePendingSignup: m.savePending,
   loadPendingSignup: m.loadPending,
@@ -32,7 +48,7 @@ vi.mock("../../lib/create-workspace.js", async (orig) => ({
 import { authRouter } from "./index.js";
 import { settleSignupWork } from "./signup.js";
 
-const tx = { authAccount: { create: vi.fn() } };
+const tx = { authAccount: { create: vi.fn(), updateMany: vi.fn() } };
 const prisma = {
   authAccount: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
   user: { findUnique: vi.fn(), create: vi.fn() },
@@ -47,14 +63,27 @@ async function build(logStream?: { write: (line: string) => void }): Promise<Fas
   return app;
 }
 
+const PHONE = "+918779506101";
+const PHONE_TOKEN = "p".repeat(44);
 const business = { companyName: "Acme", companyWebsite: "https://a.co", companyLocation: "UAE", industry: "Retail", subCategory: "Shops", revenue: "1M" };
-const body = { email: " Foo@X.com ", password: "correct horse", firstName: "Foo", lastName: "Bar", business };
+const body = {
+  email: " Foo@X.com ",
+  password: "correct horse",
+  firstName: "Foo",
+  lastName: "Bar",
+  phone: PHONE,
+  phoneVerificationToken: PHONE_TOKEN,
+  business,
+};
 
 describe("auth signup", () => {
   let app: FastifyInstance;
   beforeEach(async () => {
     vi.clearAllMocks();
     m.hitLimit.mockResolvedValue(false);
+    m.verifyTurnstile.mockResolvedValue(true);
+    m.verifyPhoneProof.mockResolvedValue({ ok: true, proofHash: "ph_1" });
+    m.consumePhoneProof.mockResolvedValue(undefined);
     m.issueCode.mockResolvedValue({ code: "123456", codeId: "c1" });
     m.sendCodeEmail.mockResolvedValue(undefined);
     m.savePending.mockResolvedValue("created");
@@ -83,10 +112,41 @@ describe("auth signup", () => {
     expect(data.email).toBe("foo@x.com");
     expect(data.passwordHash).toMatch(/^\$argon2id\$/);
     expect(JSON.stringify(data)).not.toContain("correct horse");
-    expect(data).toMatchObject({ firstName: "Foo", lastName: "Bar", business });
+    expect(data).toMatchObject({ firstName: "Foo", lastName: "Bar", phoneE164: PHONE, phoneProofHash: "ph_1", business });
     expect(prisma.authAccount.findUnique).toHaveBeenCalledWith({ where: { email: "foo@x.com" } });
+    expect(prisma.authAccount.findUnique).toHaveBeenCalledWith({
+      where: { phoneE164: PHONE },
+      select: { id: true, phoneVerifiedAt: true },
+    });
     expect(m.issueCode).toHaveBeenCalledWith(prisma, { purpose: "email_verify", target: "foo@x.com" });
     expect(m.sendCodeEmail).toHaveBeenCalledWith("foo@x.com", "email_verify", "123456");
+  });
+
+  it("rejects missing/invalid phone, missing/invalid proof, and triggered honeypot before background work", async () => {
+    const hp = await app.inject({ method: "POST", url: "/v1/auth/signup", payload: { ...body, hp: "spam" } });
+    expect(hp.statusCode).toBe(400);
+    expect(hp.json().error.code).toBe("BOT_CHECK_FAILED");
+
+    const badPhone = await app.inject({ method: "POST", url: "/v1/auth/signup", payload: { ...body, phone: "1234" } });
+    expect(badPhone.statusCode).toBe(400);
+    expect(badPhone.json().error.code).toBe("INVALID_PHONE");
+
+    m.verifyPhoneProof.mockResolvedValueOnce({ ok: false });
+    const badProof = await app.inject({ method: "POST", url: "/v1/auth/signup", payload: body });
+    expect(badProof.statusCode).toBe(400);
+    expect(badProof.json().error.code).toBe("PHONE_NOT_VERIFIED");
+    expect(m.savePending).not.toHaveBeenCalled();
+  });
+
+  it("existing verified phone returns identical 202 without sending email or saving pending", async () => {
+    prisma.authAccount.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "usr_phone", phoneVerifiedAt: new Date() });
+    const res = await app.inject({ method: "POST", url: "/v1/auth/signup", payload: body });
+    await settleSignupWork();
+    expect(res.statusCode).toBe(202);
+    expect(m.savePending).not.toHaveBeenCalled();
+    expect(m.sendCodeEmail).not.toHaveBeenCalled();
   });
 
   it("two sign-ups for the same email get distinct signupIds and separate pending entries (no overwrite)", async () => {
@@ -236,16 +296,26 @@ describe("auth signup", () => {
 describe("auth signup/verify", () => {
   let app: FastifyInstance;
   const vbody = { signupId: "sid1", email: "Foo@X.com", code: "123456", client: "mobile" };
-  const pending = { email: "foo@x.com", passwordHash: "$argon2id$h", firstName: "Foo", lastName: "Bar", business };
+  const pending = {
+    email: "foo@x.com",
+    passwordHash: "$argon2id$h",
+    firstName: "Foo",
+    lastName: "Bar",
+    phoneE164: PHONE,
+    phoneProofHash: "ph_1",
+    business,
+  };
   const expired = { error: { code: "SIGNUP_EXPIRED", message: "Your sign-up expired. Please start again." } };
   const generic = { error: { code: "INVALID_CODE", message: "That code is not valid. Request a new one." } };
   beforeEach(async () => {
     vi.clearAllMocks();
     m.hitLimit.mockResolvedValue(false);
+    m.consumePhoneProof.mockResolvedValue(undefined);
     prisma.authAccount.findUnique.mockResolvedValue(null);
     m.verifyCode.mockResolvedValue({ ok: true, accountId: null, target: "foo@x.com" });
     m.loadPending.mockResolvedValue(pending);
     m.deletePending.mockResolvedValue(undefined);
+    tx.authAccount.updateMany.mockResolvedValue({ count: 0 });
     tx.authAccount.create.mockImplementation(async ({ data }: any) => data);
     prisma.$transaction.mockImplementation(async (fn: any) => fn(tx));
     m.createWorkspace.mockResolvedValue({ organizationId: "org_1" });
@@ -254,19 +324,31 @@ describe("auth signup/verify", () => {
     app = await build();
   });
 
-  it("right code -> account + workspace in one transaction, tokens + organizationId", async () => {
+  it("right code -> account + workspace in one transaction, verified phone saved, tokens + organizationId", async () => {
     const res = await app.inject({ method: "POST", url: "/v1/auth/signup/verify", payload: vbody });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ accessToken: "at", refreshToken: "rt", expiresIn: 600, deviceId: "dev123", organizationId: "org_1" });
     expect(m.verifyCode).toHaveBeenCalledWith(prisma, { purpose: "email_verify", target: "foo@x.com", code: "123456" });
     expect(m.loadPending).toHaveBeenCalledWith("sid1");
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.authAccount.updateMany).toHaveBeenCalledWith({
+      where: { phoneE164: PHONE, phoneVerifiedAt: null },
+      data: { phoneE164: null },
+    });
     const data = tx.authAccount.create.mock.calls[0][0].data;
-    expect(data).toMatchObject({ email: "foo@x.com", passwordHash: "$argon2id$h", firstName: "Foo", lastName: "Bar" });
+    expect(data).toMatchObject({ email: "foo@x.com", passwordHash: "$argon2id$h", firstName: "Foo", lastName: "Bar", phoneE164: PHONE });
     expect(data.id).toMatch(/^usr_[a-z2-7]{26}$/);
     expect(data.emailVerifiedAt).toBeInstanceOf(Date);
-    expect(m.createWorkspace).toHaveBeenCalledWith(tx, { userId: data.id, email: "foo@x.com", fullName: "Foo Bar", business });
+    expect(data.phoneVerifiedAt).toBeInstanceOf(Date);
+    expect(m.createWorkspace).toHaveBeenCalledWith(tx, {
+      userId: data.id,
+      email: "foo@x.com",
+      fullName: "Foo Bar",
+      mobileNumber: PHONE,
+      business,
+    });
     expect(m.deletePending).toHaveBeenCalledWith("sid1");
+    expect(m.consumePhoneProof).toHaveBeenCalledWith("ph_1");
     expect(m.createSession).toHaveBeenCalledWith(prisma, expect.objectContaining({ accountId: data.id, client: "mobile", typ: "user", ip: "9.9.9.9" }));
     expect(m.trustDevice).toHaveBeenCalledWith(prisma, data.id);
   });
@@ -327,6 +409,16 @@ describe("auth signup/verify", () => {
     expect(hits[0].msg).toBe("sign-up verify hit an existing email");
     expect(JSON.stringify(hits[0])).not.toContain("foo@x.com");
     await logApp.close();
+  });
+
+  it("unique violation on the account phone -> 400 INVALID_CODE, pending deleted, proof consumed", async () => {
+    prisma.$transaction.mockRejectedValue(Object.assign(new Error("unique"), { code: "P2002", meta: { target: ["phone_e164"] } }));
+    const res = await app.inject({ method: "POST", url: "/v1/auth/signup/verify", payload: vbody });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.code).toBe("INVALID_CODE");
+    expect(m.deletePending).toHaveBeenCalledWith("sid1");
+    expect(m.consumePhoneProof).toHaveBeenCalledWith("ph_1");
+    expect(m.createSession).not.toHaveBeenCalled();
   });
 
   it("unique violation on another target -> 500, pending kept, no session", async () => {

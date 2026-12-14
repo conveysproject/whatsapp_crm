@@ -1,25 +1,35 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const counts = new Map<string, number>();
+const stringStore = new Map<string, string>();
+let mockTtl = 45;
 vi.mock("../lib/redis.js", () => ({
   redis: {
-    set: vi.fn(async (k: string, v: number, _ex: string, _s: number, _nx: string) => {
-      if (!counts.has(k)) counts.set(k, v);
+    set: vi.fn(async (k: string, v: unknown, _ex?: string, _s?: number, nx?: string) => {
+      if (typeof v === "string") {
+        if (nx === "NX" && stringStore.has(k)) return null;
+        stringStore.set(k, v);
+        return "OK";
+      }
+      if (!counts.has(k)) counts.set(k, v as number);
       return "OK";
     }),
     incr: vi.fn(async (k: string) => {
       counts.set(k, (counts.get(k) ?? 0) + 1);
       return counts.get(k)!;
     }),
+    ttl: vi.fn(async () => mockTtl),
   },
 }));
 
-import { authClientIp, hitLimit } from "./limits.js";
+import { acquireCooldown, authClientIp, hitLimit } from "./limits.js";
 import { redis } from "../lib/redis.js";
 
 describe("hitLimit", () => {
   beforeEach(() => {
     counts.clear();
+    stringStore.clear();
+    mockTtl = 45;
     vi.clearAllMocks();
   });
 
@@ -70,5 +80,21 @@ describe("authClientIp", () => {
   it("falls back to proxy-aware forwarded-for behind a private peer", () => {
     delete process.env["AUTH_BFF_SECRET"];
     expect(authClientIp(req({ "x-forwarded-for": "1.2.3.4" }, "100.64.0.5"))).toBe("1.2.3.4");
+  });
+});
+
+describe("acquireCooldown", () => {
+  beforeEach(() => {
+    stringStore.clear();
+    mockTtl = 45;
+    vi.clearAllMocks();
+  });
+
+  it("acquires once atomically and returns remaining TTL afterwards", async () => {
+    expect(await acquireCooldown("auth:wa:cd:abc", 60)).toEqual({ acquired: true });
+    expect(redis.set).toHaveBeenCalledWith("auth:wa:cd:abc", "1", "EX", 60, "NX");
+    expect(await acquireCooldown("auth:wa:cd:abc", 60)).toEqual({ acquired: false, retryAfterSec: 45 });
+    mockTtl = -1;
+    expect(await acquireCooldown("auth:wa:cd:abc", 60)).toEqual({ acquired: false, retryAfterSec: 60 });
   });
 });

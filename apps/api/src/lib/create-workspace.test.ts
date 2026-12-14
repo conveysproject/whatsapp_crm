@@ -63,6 +63,19 @@ describe("createWorkspace", () => {
     expect(keys).toEqual(expected.map((r) => `role_permissions_${r}`));
     expect(arg.data[0].organizationId).toBe("org_1");
   });
+
+  it("stores verified mobileNumber on both organization and user when supplied", async () => {
+    const tx = makeTx();
+    await createWorkspace(tx as never, {
+      userId: "u1",
+      email: "a@b.c",
+      fullName: "A B",
+      mobileNumber: "+918779506101",
+      business,
+    });
+    expect(tx.organization.create.mock.calls[0]![0].data).toMatchObject({ phone: "+918779506101" });
+    expect(tx.user.create.mock.calls[0]![0].data).toMatchObject({ mobileNumber: "+918779506101" });
+  });
 });
 
 describe("BUSINESS_SCHEMA", () => {

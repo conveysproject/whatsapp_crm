@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { FormEvent, JSX } from "react";
 import Link from "next/link";
+import { DEFAULT_COUNTRY_ISO } from "@WBMSG/shared";
 import { errorCode, isSignupExpired, nextStep, postAuth } from "@/lib/auth/flows";
 import {
   buildSignUpBody,
@@ -12,9 +13,11 @@ import {
   type BusinessValues,
   type FieldErrors,
   type IdentityValues,
+  type PhoneVerificationProof,
 } from "@/lib/auth/signup-steps";
 import { BusinessFields } from "./BusinessFields";
 import { CodeStep } from "./CodeStep";
+import { PhoneOtpField } from "./PhoneOtpField";
 import { TURNSTILE_ENABLED, Turnstile } from "./Turnstile";
 import { ErrorText, SubmitButton, TextField, styles } from "./fields";
 
@@ -32,7 +35,15 @@ const EMPTY_BUSINESS: BusinessValues = {
 
 export function SignUpForm(): JSX.Element {
   const [screen, setScreen] = useState<Screen>("identity");
-  const [identity, setIdentity] = useState<IdentityValues>({ firstName: "", lastName: "", email: "", password: "" });
+  const [identity, setIdentity] = useState<IdentityValues>({
+    firstName: "",
+    lastName: "",
+    email: "",
+    countryIso: DEFAULT_COUNTRY_ISO,
+    mobileNumber: "",
+    password: "",
+  });
+  const [phoneProof, setPhoneProof] = useState<PhoneVerificationProof | null>(null);
   const [business, setBusiness] = useState<BusinessValues>(EMPTY_BUSINESS);
   const [identityErrors, setIdentityErrors] = useState<FieldErrors<IdentityValues>>({});
   const [businessErrors, setBusinessErrors] = useState<FieldErrors<BusinessValues>>({});
@@ -64,7 +75,10 @@ export function SignUpForm(): JSX.Element {
 
   function onContinue(e: FormEvent): void {
     e.preventDefault();
-    const errs = validateIdentityScreen(identity);
+    const errs = validateIdentityScreen(identity, {
+      requirePhoneVerified: true,
+      phoneVerified: Boolean(phoneProof),
+    });
     setIdentityErrors(errs);
     if (Object.keys(errs).length > 0) return;
     setError(null);
@@ -73,12 +87,26 @@ export function SignUpForm(): JSX.Element {
 
   /** Posts the registration; on success moves to the code screen with the new signupId. */
   async function register(): Promise<void> {
+    if (!phoneProof) {
+      setError("Please verify your mobile number via WhatsApp OTP first.");
+      setScreen("identity");
+      return;
+    }
     setPending(true);
     setError(null);
-    const res = await postAuth("sign-up", buildSignUpBody(identity, business, token));
+    const res = await postAuth("sign-up", buildSignUpBody(identity, business, phoneProof, token));
     setPending(false);
     setTsKey((k) => k + 1);
     setToken(null);
+    if (errorCode(res) === "PHONE_NOT_VERIFIED") {
+      setPhoneProof(null);
+      setIdentityErrors((prev) => ({
+        ...prev,
+        mobileNumber: "Your mobile verification expired. Please verify your number again.",
+      }));
+      setScreen("identity");
+      return;
+    }
     const step = nextStep(res);
     const id = nextSignupId(null, res);
     if (step.kind === "error" || !id) {
@@ -111,6 +139,7 @@ export function SignUpForm(): JSX.Element {
 
   function startAgain(): void {
     setSignupId(null);
+    setPhoneProof(null);
     setExpired(false);
     setError(null);
     setScreen("identity");
@@ -200,6 +229,27 @@ export function SignUpForm(): JSX.Element {
         <TextField id="email" label="Email" type="email" value={identity.email} onChange={(v) => setId({ email: v })} autoComplete="email" theme="light" />
         <ErrorText message={identityErrors.email ?? null} theme="light" />
       </div>
+      <PhoneOtpField
+        countryIso={identity.countryIso}
+        mobileNumber={identity.mobileNumber}
+        onChangeCountryIso={(countryIso) => setId({ countryIso })}
+        onChangeMobileNumber={(mobileNumber) => setId({ mobileNumber })}
+        requestPath="/api/auth/sign-up/phone/request"
+        verifyPath="/api/auth/sign-up/phone/verify"
+        verifiedPhone={phoneProof?.e164 ?? null}
+        onVerified={(res) => {
+          if (res.phoneVerificationToken) {
+            setPhoneProof({ e164: res.phoneE164, token: res.phoneVerificationToken });
+            setIdentityErrors((e) => {
+              const n = { ...e };
+              delete n.mobileNumber;
+              return n;
+            });
+          }
+        }}
+        onClearVerified={() => setPhoneProof(null)}
+        error={identityErrors.mobileNumber ?? null}
+      />
       <div>
         <TextField id="password" label="Password" type="password" value={identity.password} onChange={(v) => setId({ password: v })} autoComplete="new-password" theme="light" />
         <ErrorText message={identityErrors.password ?? null} theme="light" />

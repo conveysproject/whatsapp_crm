@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { buildSignUpBody, nextSignupId, validateBusinessScreen, validateIdentityScreen } from "./signup-steps";
+import {
+  buildSignUpBody,
+  nextSignupId,
+  validateBusinessScreen,
+  validateIdentityScreen,
+  validatePhoneSelection,
+} from "./signup-steps";
 
-const ok = { firstName: "Ada", lastName: "Lovelace", email: "ada@example.com", password: "longenough1" };
+const ok = {
+  firstName: "Ada",
+  lastName: "Lovelace",
+  email: "ada@example.com",
+  countryIso: "IN",
+  mobileNumber: "9876543210",
+  password: "longenough1",
+};
+const proof = { e164: "+919876543210", token: "proof-tok-123" };
 const biz = {
   companyName: " Acme ",
   companyWebsite: "www.acme.com",
@@ -12,9 +26,34 @@ const biz = {
   termsAccepted: true,
 };
 
+describe("validatePhoneSelection", () => {
+  it("combines country dial code with local digits cleanly", () => {
+    expect(validatePhoneSelection("IN", "98765 43210")).toEqual({
+      ok: true,
+      e164: "+919876543210",
+      countryIso: "IN",
+      dialCode: "+91",
+    });
+    expect(validatePhoneSelection("US", "415-555-2671")).toEqual({
+      ok: true,
+      e164: "+14155552671",
+      countryIso: "US",
+      dialCode: "+1",
+    });
+  });
+
+  it("rejects empty or implausible mobile numbers", () => {
+    expect(validatePhoneSelection("IN", "123")).toEqual({
+      ok: false,
+      error: "Enter a valid mobile number with your country code.",
+    });
+  });
+});
+
 describe("validateIdentityScreen", () => {
   it("accepts valid values", () => {
     expect(validateIdentityScreen(ok)).toEqual({});
+    expect(validateIdentityScreen(ok, { requirePhoneVerified: true, phoneVerified: true })).toEqual({});
   });
   it("requires names of 1-100 chars", () => {
     expect(validateIdentityScreen({ ...ok, firstName: "  " }).firstName).toBeTruthy();
@@ -22,6 +61,12 @@ describe("validateIdentityScreen", () => {
   });
   it("checks email format", () => {
     expect(validateIdentityScreen({ ...ok, email: "nope" }).email).toBeTruthy();
+  });
+  it("checks mobile number format and OTP verification requirement", () => {
+    expect(validateIdentityScreen({ ...ok, mobileNumber: "12" }).mobileNumber).toBeTruthy();
+    expect(validateIdentityScreen(ok, { requirePhoneVerified: true, phoneVerified: false }).mobileNumber).toBe(
+      "Verify your mobile number via WhatsApp OTP to continue.",
+    );
   });
   it("uses the API wording for password length", () => {
     expect(validateIdentityScreen({ ...ok, password: "short" }).password).toBe("Use 8 to 128 characters.");
@@ -48,13 +93,15 @@ describe("validateBusinessScreen", () => {
 });
 
 describe("buildSignUpBody", () => {
-  it("trims values, nests business, and omits the terms flag", () => {
-    const body = buildSignUpBody({ ...ok, email: " ada@example.com ", firstName: " Ada " }, biz, null);
+  it("trims values, includes verified phone proof, nests business, and omits terms", () => {
+    const body = buildSignUpBody({ ...ok, email: " ada@example.com ", firstName: " Ada " }, biz, proof, null);
     expect(body).toEqual({
       email: "ada@example.com",
       password: "longenough1",
       firstName: "Ada",
       lastName: "Lovelace",
+      phone: "+919876543210",
+      phoneVerificationToken: "proof-tok-123",
       business: {
         companyName: "Acme",
         companyWebsite: "www.acme.com",
@@ -66,7 +113,7 @@ describe("buildSignUpBody", () => {
     });
   });
   it("adds the Turnstile token when present", () => {
-    expect(buildSignUpBody(ok, biz, "tok")["turnstileToken"]).toBe("tok");
+    expect(buildSignUpBody(ok, biz, proof, "tok")["turnstileToken"]).toBe("tok");
   });
 });
 

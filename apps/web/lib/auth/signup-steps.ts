@@ -1,8 +1,17 @@
-// Pure helpers for the two-screen sign-up: per-screen validation and request building.
+import {
+  DEFAULT_COUNTRY_ISO,
+  combineCountryAndPhone,
+  findCountryByIso,
+  isPlausiblePhoneDigits,
+} from "@WBMSG/shared";
+
+// Pure helpers for the sign-up flow: per-screen validation, phone combining, and request building.
 export interface IdentityValues {
   firstName: string;
   lastName: string;
   email: string;
+  countryIso: string;
+  mobileNumber: string;
   password: string;
 }
 
@@ -16,17 +25,43 @@ export interface BusinessValues {
   termsAccepted: boolean;
 }
 
+export interface PhoneVerificationProof {
+  e164: string;
+  token: string;
+}
+
 export type FieldErrors<T> = Partial<Record<keyof T, string>>;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function validateIdentityScreen(v: IdentityValues): FieldErrors<IdentityValues> {
+export function validatePhoneSelection(
+  countryIso: string,
+  mobileNumber: string,
+): { ok: true; e164: string; countryIso: string; dialCode: string } | { ok: false; error: string } {
+  const country = findCountryByIso(countryIso) ?? findCountryByIso(DEFAULT_COUNTRY_ISO)!;
+  const e164 = combineCountryAndPhone(country.dialCode, mobileNumber);
+  if (!e164 || !isPlausiblePhoneDigits(e164)) {
+    return { ok: false, error: "Enter a valid mobile number with your country code." };
+  }
+  return { ok: true, e164, countryIso: country.iso, dialCode: country.dialCode };
+}
+
+export function validateIdentityScreen(
+  v: IdentityValues,
+  opts?: { requirePhoneVerified?: boolean; phoneVerified?: boolean },
+): FieldErrors<IdentityValues> {
   const e: FieldErrors<IdentityValues> = {};
   const first = v.firstName.trim();
   const last = v.lastName.trim();
   if (first.length < 1 || first.length > 100) e.firstName = "Enter your first name (up to 100 characters).";
   if (last.length < 1 || last.length > 100) e.lastName = "Enter your last name (up to 100 characters).";
   if (!EMAIL_RE.test(v.email.trim())) e.email = "Enter a valid email address.";
+  const phoneCheck = validatePhoneSelection(v.countryIso, v.mobileNumber);
+  if (!phoneCheck.ok) {
+    e.mobileNumber = phoneCheck.error;
+  } else if (opts?.requirePhoneVerified && !opts.phoneVerified) {
+    e.mobileNumber = "Verify your mobile number via WhatsApp OTP to continue.";
+  }
   if (v.password.length < 8 || v.password.length > 128) e.password = "Use 8 to 128 characters.";
   return e;
 }
@@ -46,6 +81,7 @@ export function validateBusinessScreen(v: BusinessValues): FieldErrors<BusinessV
 export function buildSignUpBody(
   identity: IdentityValues,
   business: BusinessValues,
+  phoneProof: PhoneVerificationProof,
   turnstileToken: string | null,
 ): Record<string, unknown> {
   const body: Record<string, unknown> = {
@@ -53,6 +89,8 @@ export function buildSignUpBody(
     password: identity.password,
     firstName: identity.firstName.trim(),
     lastName: identity.lastName.trim(),
+    phone: phoneProof.e164,
+    phoneVerificationToken: phoneProof.token,
     business: {
       companyName: business.companyName.trim(),
       companyWebsite: business.companyWebsite.trim(),

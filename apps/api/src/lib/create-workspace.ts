@@ -24,14 +24,15 @@ export const BUSINESS_SCHEMA = {
 // First-time workspace creation: org + lead statuses + admin user + role permissions.
 export async function createWorkspace(
   tx: Prisma.TransactionClient | PrismaClient,
-  input: { userId: string; email: string; fullName: string; business: BusinessInput },
+  input: { userId: string; email: string; fullName: string; mobileNumber?: string | null; business: BusinessInput },
 ): Promise<{ organizationId: string }> {
-  const { userId, email, fullName, business } = input;
+  const { userId, email, fullName, mobileNumber, business } = input;
   const { companyName, companyWebsite, companyLocation, industry, subCategory, revenue } = business;
 
   const org = await tx.organization.create({
     data: {
       name: companyName,
+      ...(mobileNumber ? { phone: mobileNumber } : {}),
       website: companyWebsite,
       location: companyLocation,
       industry,
@@ -59,6 +60,7 @@ export async function createWorkspace(
       organizationId,
       email,
       fullName,
+      ...(mobileNumber ? { mobileNumber } : {}),
       role: "admin",
       isActive: !requireActivation,
     },

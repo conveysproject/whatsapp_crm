@@ -5,8 +5,10 @@ import { useState, type JSX } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import { DEFAULT_COUNTRY_ISO } from "@WBMSG/shared";
 import { PublicNav } from "@/components/public/PublicNav";
 import { BusinessFields } from "@/components/auth/BusinessFields";
+import { PhoneOtpField } from "@/components/auth/PhoneOtpField";
 import { bricolage, dmSans } from "@/lib/fonts";
 import { validateBusinessScreen, type BusinessValues, type FieldErrors } from "@/lib/auth/signup-steps";
 
@@ -19,24 +21,37 @@ const INIT: FormState = {
   termsAccepted: false,
 };
 
+interface SecurityMeResponse {
+  email?: string;
+  phone?: { e164: string; verified: boolean } | null;
+}
+
 interface Identity {
   isLoaded: boolean;
   firstName: string | null | undefined;
   lastName: string | null | undefined;
   email: string;
   orgName: string | undefined;
+  phone: { e164: string; verified: boolean } | null;
 }
 
-// wbmsg: only the email is shown; the API derives the register identity server-side.
+// wbmsg: email and phone verification status come from /me/security; register uses session identity server-side.
 function useWbmsgIdentity(): Identity {
-  const { data, isError } = useQuery<{ email?: string } | null>({
+  const { data, isError } = useQuery<SecurityMeResponse | null>({
     queryKey: ["auth-me-security"],
     queryFn: async () => {
       const res = await fetch("/api/v1/auth/me/security");
-      return res.ok ? ((await res.json()) as { email?: string }) : null;
+      return res.ok ? ((await res.json()) as SecurityMeResponse) : null;
     },
   });
-  return { isLoaded: data !== undefined || isError, firstName: undefined, lastName: undefined, email: data?.email ?? "", orgName: undefined };
+  return {
+    isLoaded: data !== undefined || isError,
+    firstName: undefined,
+    lastName: undefined,
+    email: data?.email ?? "",
+    orgName: undefined,
+    phone: data?.phone ?? null,
+  };
 }
 
 type FieldError = FieldErrors<FormState>;
@@ -46,12 +61,23 @@ export default function BusinessDetailsPage(): JSX.Element {
   const router = useRouter();
   const [form, setForm] = useState<FormState>(INIT);
   const [errors, setErrors] = useState<FieldError>({});
+  const [countryIso, setCountryIso] = useState<string>(DEFAULT_COUNTRY_ISO);
+  const [mobileNumber, setMobileNumber] = useState<string>("");
+  const [sessionVerifiedPhone, setSessionVerifiedPhone] = useState<string | null>(null);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState("");
+
+  const verifiedPhone = sessionVerifiedPhone ?? (identity.phone?.verified ? identity.phone.e164 : null);
 
   function validate(): boolean {
     const e = validateBusinessScreen(form);
     setErrors(e);
+    if (!verifiedPhone) {
+      setPhoneError("Verify your mobile number via WhatsApp OTP to continue.");
+      return false;
+    }
+    setPhoneError(null);
     return Object.keys(e).length === 0;
   }
 
@@ -68,7 +94,11 @@ export default function BusinessDetailsPage(): JSX.Element {
       if (res.ok) {
         router.push("/dashboard");
       } else {
-        const data = await res.json() as { error?: string };
+        const data = await res.json() as { error?: string; code?: string };
+        if (data.code === "PHONE_NOT_VERIFIED") {
+          setSessionVerifiedPhone(null);
+          setPhoneError(data.error ?? "Verify your mobile number via WhatsApp OTP to continue.");
+        }
         setApiError(data.error ?? "Something went wrong. Please try again.");
       }
     } catch {
@@ -286,6 +316,38 @@ export default function BusinessDetailsPage(): JSX.Element {
               <div className="bd2-right-sub">Help us personalise your experience</div>
             </div>
 
+            {identity.phone?.verified && identity.phone.e164 ? (
+              <div
+                style={{
+                  borderRadius: 9,
+                  border: "1px solid #A7F3D0",
+                  background: "#ECFDF5",
+                  padding: "10px 12px",
+                  fontSize: ".8rem",
+                  color: "#047857",
+                  fontWeight: 600,
+                }}
+              >
+                WhatsApp verified: {identity.phone.e164}
+              </div>
+            ) : (
+              <PhoneOtpField
+                countryIso={countryIso}
+                mobileNumber={mobileNumber}
+                onChangeCountryIso={setCountryIso}
+                onChangeMobileNumber={setMobileNumber}
+                requestPath="/api/v1/auth/onboarding/phone/request"
+                verifyPath="/api/v1/auth/onboarding/phone/confirm"
+                verifiedPhone={verifiedPhone}
+                onVerified={({ phoneE164 }) => {
+                  setSessionVerifiedPhone(phoneE164);
+                  setPhoneError(null);
+                }}
+                onClearVerified={() => setSessionVerifiedPhone(null)}
+                error={phoneError}
+              />
+            )}
+
             <BusinessFields
               values={form}
               errors={errors}
@@ -294,7 +356,7 @@ export default function BusinessDetailsPage(): JSX.Element {
 
             {apiError && <div className="bd2-api-err">{apiError}</div>}
 
-            <button className="bd2-submit" onClick={handleSubmit} disabled={loading}>
+            <button className="bd2-submit" onClick={handleSubmit} disabled={loading || !identity.isLoaded}>
               {loading
                 ? <><div className="bd2-spinner" /> Setting up your account…</>
                 : <>Create Account &rarr;</>}
