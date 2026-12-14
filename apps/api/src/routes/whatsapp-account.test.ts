@@ -332,6 +332,35 @@ describe("POST /v1/whatsapp-account/connect", () => {
     expect(body.data.facebookPageIds).toEqual(["page-1"]);
     expect(body.data.instagramAccountIds).toEqual(["ig-1"]);
   });
+
+  it("upgrades short-lived Embedded Signup tokens via fb_exchange_token before saving", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = url.toString();
+      if (u.includes("grant_type=fb_exchange_token")) {
+        return new Response(JSON.stringify({ access_token: "long-tok-60d", expires_in: 5_184_000 }), { status: 200 });
+      }
+      if (u.includes("oauth/access_token")) {
+        return new Response(JSON.stringify({ access_token: "short-tok-1h", expires_in: 3600 }), { status: 200 });
+      }
+      if (u.includes("/waba-1?fields=name")) return new Response(JSON.stringify({ name: "Test WABA" }), { status: 200 });
+      if (u.includes("/phone_numbers")) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+    mockPrisma.organization.update.mockResolvedValue({});
+    mockPrisma.vendorSetting.upsert.mockResolvedValue({});
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/whatsapp-account/connect",
+      payload: { code: "abc", wabaId: "waba-1" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(mockPrisma.organization.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ wabaAccessToken: "long-tok-60d" }),
+      }),
+    );
+  });
 });
 
 describe("settings_whatsapp sub gate", () => {

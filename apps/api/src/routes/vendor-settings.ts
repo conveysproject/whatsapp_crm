@@ -33,6 +33,7 @@ const WABA_SETTING_KEYS: ReadonlySet<string> = new Set([
   "business_profile_picture_url", "business_profile_vertical", "business_profile_websites", "business_profile_synced_at",
   "meta_health_status", "meta_health_checked_at", "display_name", "display_name_status",
   "new_display_name", "new_display_name_status", "marketing_messages_enabled",
+  "whatsapp_access_token_expired", "whatsapp_token_type", "whatsapp_token_expires_at", "whatsapp_token_error",
 ]);
 
 /** Never sent to any client: the Meta access token stays server-side. */
@@ -70,13 +71,20 @@ function castSetting(value: string | null, dataType: string): unknown {
 async function runSettingsSideEffects(organizationId: string, settings: SettingEntry[]): Promise<void> {
   const keyMap = Object.fromEntries(settings.map((s) => [s.key, s.value]));
 
-  // whatsapp_access_token saved → clear expired flag
+  // whatsapp_access_token saved → clear expired flag & stale error
   if ("whatsapp_access_token" in keyMap) {
-    await prisma.vendorSetting.upsert({
-      where: { organizationId_key: { organizationId, key: "whatsapp_access_token_expired" } },
-      create: { organizationId, key: "whatsapp_access_token_expired", value: "0", dataType: "boolean" },
-      update: { value: "0" },
-    });
+    await Promise.all([
+      prisma.vendorSetting.upsert({
+        where: { organizationId_key: { organizationId, key: "whatsapp_access_token_expired" } },
+        create: { organizationId, key: "whatsapp_access_token_expired", value: "0", dataType: "boolean" },
+        update: { value: "0" },
+      }),
+      prisma.vendorSetting.upsert({
+        where: { organizationId_key: { organizationId, key: "whatsapp_token_error" } },
+        create: { organizationId, key: "whatsapp_token_error", value: "", dataType: "string" },
+        update: { value: "" },
+      }),
+    ]);
   }
 
   // whatsapp_business_account_id saved → re-sync phone numbers

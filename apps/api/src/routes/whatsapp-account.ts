@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { canAccessSub } from "../lib/permissions.js";
 import { uploadToR2 } from "../lib/r2.js";
+import { inspectMetaToken, upgradeAndDescribeToken } from "../lib/meta-token.js";
 import { onWhatsappConnected } from "../lib/register-phone-enqueue.js";
 import {
   getBusinessProfile,
@@ -382,8 +383,22 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
       try { errMsg = (JSON.parse(tokenRawText) as { error?: { message?: string } }).error?.message ?? errMsg; } catch { /* ignore */ }
       return reply.status(400).send({ error: { code: "TOKEN_EXCHANGE_FAILED", message: errMsg } });
     }
-    const { access_token: accessToken } = JSON.parse(tokenRawText) as { access_token: string };
-    fastify.log.info({ access_token_length: accessToken.length }, "[WA-CONNECT] 5. access token obtained");
+    const { access_token: rawAccessToken, expires_in: rawExpiresIn } = JSON.parse(tokenRawText) as {
+      access_token: string;
+      expires_in?: number;
+    };
+    const tokenMeta = await upgradeAndDescribeToken({
+      accessToken: rawAccessToken,
+      expiresIn: typeof rawExpiresIn === "number" ? rawExpiresIn : null,
+      appId,
+      appSecret,
+      skipDebug: Boolean(bodyWabaId || bodyBusinessId),
+    });
+    const accessToken = tokenMeta.accessToken;
+    fastify.log.info(
+      { access_token_length: accessToken.length, exchanged: tokenMeta.exchanged, tokenType: tokenMeta.tokenType ?? "unknown" },
+      "[WA-CONNECT] 5. access token obtained",
+    );
 
     // Step 2: resolve WABA ID (from body → debug_token → /me/businesses fallback)
     let wabaId = bodyWabaId ?? "";
@@ -622,6 +637,9 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
       { key: "webhook_verified_at", value: new Date().toISOString() },
       { key: "facebook_app_id", value: appId },
       { key: "whatsapp_access_token_expired", value: "0" },
+      { key: "whatsapp_token_error", value: "" },
+      ...(tokenMeta.tokenType ? [{ key: "whatsapp_token_type", value: tokenMeta.tokenType }] : []),
+      ...(tokenMeta.expiresAtValue ? [{ key: "whatsapp_token_expires_at", value: tokenMeta.expiresAtValue }] : []),
       ...(phoneNumberId ? [{ key: "current_phone_number_id", value: phoneNumberId }] : []),
       ...(displayPhoneNumber ? [{ key: "current_phone_number_number", value: displayPhoneNumber }] : []),
       ...(bodyBusinessId ? [{ key: "meta_business_id", value: bodyBusinessId }] : []),
@@ -682,6 +700,7 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
     }
 
     const appId = process.env["META_APP_ID"] ?? "";
+    const appSecret = process.env["META_APP_SECRET"] ?? "";
 
     // Fetch WABA name
     let wabaName = "";
@@ -722,6 +741,9 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
       data: { wabaAccessToken: accessToken, whatsappBusinessAccountId: wabaId, ...(phoneNumberId ? { phoneNumberId } : {}) },
     });
 
+    const tokenDbg = await inspectMetaToken(accessToken, appId, appSecret);
+    const expiresAtValue = tokenDbg ? (tokenDbg.neverExpires ? "never" : tokenDbg.expiresAt?.toISOString() ?? "") : "";
+
     // Persist to VendorSettings
     const settingsToSave = [
       { key: "whatsapp_access_token", value: accessToken },
@@ -729,6 +751,9 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
       { key: "webhook_verified_at", value: new Date().toISOString() },
       { key: "facebook_app_id", value: appId },
       { key: "whatsapp_access_token_expired", value: "0" },
+      { key: "whatsapp_token_error", value: "" },
+      ...(tokenDbg?.type ? [{ key: "whatsapp_token_type", value: tokenDbg.type }] : []),
+      ...(expiresAtValue ? [{ key: "whatsapp_token_expires_at", value: expiresAtValue }] : []),
       ...(phoneNumberId ? [{ key: "current_phone_number_id", value: phoneNumberId }] : []),
       ...(displayPhoneNumber ? [{ key: "current_phone_number_number", value: displayPhoneNumber }] : []),
     ];

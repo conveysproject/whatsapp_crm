@@ -2,6 +2,14 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "./prisma.js";
 import { onPhoneStatusPending } from "./register-phone-enqueue.js";
 import { normalizeMetaError, redactForLog, type MetaDeliveryError } from "./meta-error.js";
+import {
+  clearTokenAuthFailure,
+  extractMetaAuthReason,
+  inspectMetaToken,
+  isMetaTokenAuthError,
+  recordTokenAuthFailure,
+  type TokenTarget,
+} from "./meta-token.js";
 import { assertSendingAllowed } from "./billing/send-guard.js";
 
 const WA_BASE = "https://graph.facebook.com/v25.0";
@@ -26,9 +34,13 @@ export class WaApiError extends Error {
   }
 }
 
-async function waError(prefix: string, res: Response): Promise<WaApiError> {
+async function waError(prefix: string, res: Response, target?: TokenTarget): Promise<WaApiError> {
   const err = (await res.json().catch(() => ({}))) as { error?: { code?: number; error_subcode?: number } };
-  return new WaApiError(`${prefix}: ${redactForLog(JSON.stringify(err))}`, err.error?.code ?? null, err.error?.error_subcode ?? null, normalizeMetaError(err));
+  const metaCode = err.error?.code ?? null;
+  if (target && isMetaTokenAuthError(res.status, metaCode)) {
+    void recordTokenAuthFailure(target, extractMetaAuthReason(res.status, err));
+  }
+  return new WaApiError(`${prefix}: ${redactForLog(JSON.stringify(err))}`, metaCode, err.error?.error_subcode ?? null, normalizeMetaError(err));
 }
 
 export async function sendTextMessage(
@@ -56,7 +68,7 @@ export async function sendTextMessage(
     }),
   });
   if (!res.ok) {
-    throw await waError("WA send failed", res);
+    throw await waError("WA send failed", res, { phoneNumberId });
   }
   const data = await res.json() as WaMessageResponse;
   return { messageId: data.messages[0]!.id };
@@ -99,7 +111,7 @@ export async function sendMediaMessage(
     }),
   });
   if (!res.ok) {
-    throw await waError("WA media send failed", res);
+    throw await waError("WA media send failed", res, { phoneNumberId });
   }
   const data = await res.json() as WaMessageResponse;
   return { messageId: data.messages[0]!.id };
@@ -160,7 +172,7 @@ export async function sendTemplateMessage(
     }),
   });
   if (!res.ok) {
-    throw await waError("WA template send failed", res);
+    throw await waError("WA template send failed", res, { phoneNumberId });
   }
   const data = await res.json() as WaMessageResponse;
   return { messageId: data.messages[0]!.id };
@@ -189,7 +201,7 @@ export async function sendInteractiveMessage(
     }),
   });
   if (!res.ok) {
-    throw await waError("WA interactive send failed", res);
+    throw await waError("WA interactive send failed", res, { phoneNumberId });
   }
   const data = await res.json() as WaMessageResponse;
   return { messageId: data.messages[0]!.id };
@@ -219,7 +231,7 @@ export async function sendLocationMessage(
       },
     }),
   });
-  if (!res.ok) throw await waError("WA location send failed", res);
+  if (!res.ok) throw await waError("WA location send failed", res, { phoneNumberId });
   const data = await res.json() as WaMessageResponse;
   return { messageId: data.messages[0]!.id };
 }
@@ -489,7 +501,13 @@ export async function syncPhoneNumbers(organizationId: string): Promise<Array<{ 
     `${WA_BASE}/${org.whatsappBusinessAccountId}/phone_numbers?fields=id,display_phone_number,verified_name,code_verification_status,webhook_configuration`,
     { headers: { Authorization: `Bearer ${org.wabaAccessToken}` } }
   );
-  if (!res.ok) return [];
+  if (!res.ok) {
+    if (isMetaTokenAuthError(res.status, null)) {
+      const body = await res.json().catch(() => null);
+      void recordTokenAuthFailure({ organizationId }, extractMetaAuthReason(res.status, body));
+    }
+    return [];
+  }
   const data = await res.json() as { data?: Array<{ id: string; display_phone_number: string; verified_name: string; webhook_configuration?: { phone_number?: string } }> };
   const phones = data.data ?? [];
 
@@ -548,6 +566,12 @@ export async function getHealthStatus(
   metaHealthStatus: string | null;
   metaHealthCheckedAt: string | null;
   metaHealthStale: boolean;
+  tokenInfo: {
+    expired: boolean;
+    tokenType: string | null;
+    expiresAt: string | null;
+    error: string | null;
+  };
 }> {
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
@@ -568,7 +592,19 @@ export async function getHealthStatus(
     ? Date.now() - new Date(metaHealthCheckedAt).getTime() > 60 * 60 * 1000 // >1hr old
     : true;
 
-  return { status, conditions, metaHealthStatus, metaHealthCheckedAt, metaHealthStale };
+  return {
+    status,
+    conditions,
+    metaHealthStatus,
+    metaHealthCheckedAt,
+    metaHealthStale,
+    tokenInfo: {
+      expired: map["whatsapp_access_token_expired"] === "1",
+      tokenType: map["whatsapp_token_type"] || null,
+      expiresAt: map["whatsapp_token_expires_at"] || null,
+      error: map["whatsapp_token_error"] || null,
+    },
+  };
 }
 
 export async function registerPhoneNumber(
@@ -649,34 +685,62 @@ export async function syncAllMetaData(organizationId: string): Promise<void> {
   if (!phoneNumberId || !accessToken || !wabaId) return;
 
   const now = new Date().toISOString();
+  let authFailureReason: string | null = null;
+  const fetchMeta = async <T>(url: string, label: string): Promise<T> => {
+    const r = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+    if (!r.ok) {
+      const body = await r.json().catch(() => null) as { error?: { code?: number } } | null;
+      if (isMetaTokenAuthError(r.status, body?.error?.code ?? null) && !authFailureReason) {
+        authFailureReason = extractMetaAuthReason(r.status, body);
+      }
+      throw new Error(`${label} fetch failed`);
+    }
+    return r.json() as Promise<T>;
+  };
 
   const [phoneInfoResult, businessProfileResult, wabaInfoResult, displayNameResult, marketingResult] =
     await Promise.allSettled([
       // 1. Phone info + quality rating
-      fetch(`${WA_BASE}/${phoneNumberId}?fields=messaging_limit_tier,status,is_on_biz_app,is_pin_enabled,last_onboarded_time,quality_rating`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      }).then((r) => r.ok ? r.json() as Promise<{ messaging_limit_tier?: string; status?: string; is_on_biz_app?: boolean; is_pin_enabled?: boolean; last_onboarded_time?: string; quality_rating?: string }> : Promise.reject(new Error("phone_info fetch failed"))),
+      fetchMeta<{ messaging_limit_tier?: string; status?: string; is_on_biz_app?: boolean; is_pin_enabled?: boolean; last_onboarded_time?: string; quality_rating?: string }>(
+        `${WA_BASE}/${phoneNumberId}?fields=messaging_limit_tier,status,is_on_biz_app,is_pin_enabled,last_onboarded_time,quality_rating`,
+        "phone_info",
+      ),
 
       // 2. Business profile
-      fetch(`${WA_BASE}/${phoneNumberId}/whatsapp_business_profile?fields=about,address,description,email,profile_picture_url,websites,vertical`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      }).then((r) => r.ok ? r.json() as Promise<{ data?: Array<{ about?: string; address?: string; description?: string; email?: string; profile_picture_url?: string; websites?: string[]; vertical?: string }> }> : Promise.reject(new Error("business_profile fetch failed"))),
+      fetchMeta<{ data?: Array<{ about?: string; address?: string; description?: string; email?: string; profile_picture_url?: string; websites?: string[]; vertical?: string }> }>(
+        `${WA_BASE}/${phoneNumberId}/whatsapp_business_profile?fields=about,address,description,email,profile_picture_url,websites,vertical`,
+        "business_profile",
+      ),
 
       // 3. WABA info: health + business verification + account review
-      fetch(`${WA_BASE}/${wabaId}?fields=health_status,business_verification_status,account_review_status,marketing_messages_onboarding_status`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      }).then((r) => r.ok ? r.json() as Promise<{ health_status?: { entities?: Array<{ can_send_message?: string }> }; business_verification_status?: string; account_review_status?: string; marketing_messages_onboarding_status?: string }> : Promise.reject(new Error("waba_info fetch failed"))),
+      fetchMeta<{ health_status?: { entities?: Array<{ can_send_message?: string }> }; business_verification_status?: string; account_review_status?: string; marketing_messages_onboarding_status?: string }>(
+        `${WA_BASE}/${wabaId}?fields=health_status,business_verification_status,account_review_status,marketing_messages_onboarding_status`,
+        "waba_info",
+      ),
 
       // 4. Display name
-      fetch(`${WA_BASE}/${phoneNumberId}?fields=verified_name,name_status,new_display_name,new_name_status`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      }).then((r) => r.ok ? r.json() as Promise<{ verified_name?: string; name_status?: string; new_display_name?: string; new_name_status?: string }> : Promise.reject(new Error("display_name fetch failed"))),
+      fetchMeta<{ verified_name?: string; name_status?: string; new_display_name?: string; new_name_status?: string }>(
+        `${WA_BASE}/${phoneNumberId}?fields=verified_name,name_status,new_display_name,new_name_status`,
+        "display_name",
+      ),
 
       // 5. Marketing messages onboarding status (fallback separate call if WABA call fails)
-      fetch(`${WA_BASE}/${wabaId}?fields=marketing_messages_onboarding_status`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      }).then((r) => r.ok ? r.json() as Promise<{ marketing_messages_onboarding_status?: string }> : Promise.reject(new Error("marketing_status fetch failed"))),
+      fetchMeta<{ marketing_messages_onboarding_status?: string }>(
+        `${WA_BASE}/${wabaId}?fields=marketing_messages_onboarding_status`,
+        "marketing_status",
+      ),
     ]);
+
+  if (authFailureReason) {
+    await recordTokenAuthFailure({ organizationId }, authFailureReason);
+  } else if (phoneInfoResult.status === "fulfilled" || wabaInfoResult.status === "fulfilled") {
+    const dbg = await inspectMetaToken(accessToken, process.env["META_APP_ID"] ?? "", process.env["META_APP_SECRET"] ?? "");
+    const expiresAtValue = dbg ? (dbg.neverExpires ? "never" : dbg.expiresAt?.toISOString() ?? "") : "";
+    await clearTokenAuthFailure(organizationId, {
+      ...(dbg?.type ? { tokenType: dbg.type } : {}),
+      ...(expiresAtValue ? { expiresAtValue } : {}),
+    });
+  }
 
   const upserts: Array<{ key: string; value: string }> = [];
 

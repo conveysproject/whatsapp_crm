@@ -53,6 +53,10 @@ type VendorSettings = {
     new_display_name?: string;
     new_display_name_status?: string;
     marketing_messages_enabled?: string;
+    whatsapp_access_token_expired?: boolean | string;
+    whatsapp_token_type?: string;
+    whatsapp_token_expires_at?: string;
+    whatsapp_token_error?: string;
   };
 };
 
@@ -182,6 +186,13 @@ export default function WhatsAppAccountPage(): JSX.Element {
   const s = vs?.data;
 
   const isConnected = Boolean(s?.whatsapp_business_account_id);
+  const tokenExpired = isConnected && (s?.whatsapp_access_token_expired === true || s?.whatsapp_access_token_expired === "1");
+  const tokenExpiresAtRaw = s?.whatsapp_token_expires_at && s.whatsapp_token_expires_at !== "never" ? s.whatsapp_token_expires_at : null;
+  const tokenExpiresDate = tokenExpiresAtRaw ? new Date(tokenExpiresAtRaw) : null;
+  const tokenDaysLeft =
+    tokenExpiresDate && !Number.isNaN(tokenExpiresDate.getTime())
+      ? Math.max(0, Math.ceil((tokenExpiresDate.getTime() - Date.now()) / 86_400_000))
+      : null;
   const neverSynced = !s?.phone_info_synced_at;
 
   const updateProfile = useMutation({
@@ -296,9 +307,15 @@ export default function WhatsAppAccountPage(): JSX.Element {
                   {s?.display_name ?? "WhatsApp Business"}
                 </h1>
                 {isConnected ? (
-                  <span className="inline-flex items-center gap-1.5 bg-green-50 text-green-700 text-xs font-semibold px-2.5 py-0.5 rounded-full border border-green-200">
-                    <span className="w-1.5 h-1.5 bg-green-500 rounded-full" /> Connected
-                  </span>
+                  tokenExpired ? (
+                    <span className="inline-flex items-center gap-1.5 bg-red-50 text-red-700 text-xs font-semibold px-2.5 py-0.5 rounded-full border border-red-200">
+                      <span className="w-1.5 h-1.5 bg-red-500 rounded-full" /> Token expired
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 bg-green-50 text-green-700 text-xs font-semibold px-2.5 py-0.5 rounded-full border border-green-200">
+                      <span className="w-1.5 h-1.5 bg-green-500 rounded-full" /> Connected
+                    </span>
+                  )
                 ) : (
                   <span className="inline-flex items-center gap-1.5 bg-gray-100 text-gray-500 text-xs font-semibold px-2.5 py-0.5 rounded-full">
                     Not connected
@@ -342,6 +359,43 @@ export default function WhatsAppAccountPage(): JSX.Element {
             </button>
           </div>
         </div>
+
+        {/* ── Token expired / expiring alerts ────────────────────── */}
+        {tokenExpired && !vsLoading && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-red-50 border border-red-200 px-4 py-3">
+            <div className="space-y-0.5">
+              <p className="text-sm font-semibold text-red-900">WhatsApp Meta access token expired — reconnect required</p>
+              <p className="text-xs text-red-700">
+                {s?.whatsapp_token_error
+                  ? `Meta reported: ${s.whatsapp_token_error}. `
+                  : ""}
+                Meta does not allow silent API refresh after expiration or logout. Reconnect with Meta, or generate a Never-expiring System User token in Meta Business Settings.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowConnectModal(true)}
+              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700"
+            >
+              Reconnect with Meta
+            </button>
+          </div>
+        )}
+
+        {!tokenExpired && isConnected && tokenDaysLeft !== null && tokenDaysLeft <= 14 && !vsLoading && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
+            <p className="text-sm text-amber-800">
+              Your Meta token expires in <strong>{tokenDaysLeft} day{tokenDaysLeft === 1 ? "" : "s"}</strong> ({tokenExpiresDate?.toLocaleDateString()}). Reconnect before expiry or switch your Meta Login config to a Never-expiring System User token.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowConnectModal(true)}
+              className="shrink-0 px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-amber-900 text-xs font-medium hover:bg-amber-100"
+            >
+              Reconnect
+            </button>
+          </div>
+        )}
 
         {/* ── Never-synced notice ─────────────────────────────────── */}
         {isConnected && neverSynced && !vsLoading && (

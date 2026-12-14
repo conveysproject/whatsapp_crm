@@ -79,11 +79,17 @@ export const analyticsRouter: FastifyPluginAsync = async (fastify) => {
     if (canInbox) { want.add("unanswered"); want.add("sla_at_risk"); want.add("failed_messages"); }
     if (canTemplates) want.add("templates");
 
-    const [kpis, counts, org, funnel, plan] = await Promise.all([
+    const [kpis, counts, org, tokenExpiredSetting, funnel, plan] = await Promise.all([
       getDashboardKpis(fastify.prisma, organizationId, w),
       getAttentionCounts(fastify.prisma, organizationId, now, want),
       // Same source as GET /onboarding/status wabaConnected.
       fastify.prisma.organization.findUnique({ where: { id: organizationId }, select: { wabaAccessToken: true } }),
+      typeof fastify.prisma.vendorSetting?.findUnique === "function"
+        ? fastify.prisma.vendorSetting.findUnique({
+            where: { organizationId_key: { organizationId, key: "whatsapp_access_token_expired" } },
+            select: { value: true },
+          })
+        : Promise.resolve(null),
       canCampaigns ? getCampaignFunnel(fastify.prisma, organizationId) : Promise.resolve(null),
       canBilling
         ? Promise.all(PLAN_ENTITIES.map((e) => checkPlanLimit(fastify.prisma, organizationId, e)))
@@ -93,6 +99,8 @@ export const analyticsRouter: FastifyPluginAsync = async (fastify) => {
     const attention: AttentionItem[] = [];
     if (!org?.wabaAccessToken) {
       attention.push({ key: "whatsapp_disconnected", severity: "critical", count: 1, label: "WhatsApp is disconnected", href: "/settings/whatsapp-account" });
+    } else if (tokenExpiredSetting?.value === "1") {
+      attention.push({ key: "whatsapp_disconnected", severity: "critical", count: 1, label: "WhatsApp token expired — reconnect needed", href: "/settings/whatsapp-account" });
     }
     if (want.has("unanswered") && counts.unanswered > 0) attention.push({ key: "unanswered", severity: "warning", count: counts.unanswered, label: "Unanswered chats", href: "/inbox" });
     if (want.has("sla_at_risk") && counts.sla_at_risk > 0) attention.push({ key: "sla_at_risk", severity: "critical", count: counts.sla_at_risk, label: "SLA at risk", href: "/inbox" });

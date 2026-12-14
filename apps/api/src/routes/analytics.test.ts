@@ -371,6 +371,35 @@ describe("GET /v1/analytics/dashboard", () => {
     await app.close();
   });
 
+  it("surfaces critical whatsapp_disconnected attention when token is marked expired", async () => {
+    const { analyticsRouter } = await import("./analytics.js");
+    const dq = await import("../lib/dashboard-queries.js");
+    const pl = await import("../lib/plan-limits.js");
+    vi.mocked(dq.getDashboardKpis).mockResolvedValue(KPIS as never);
+    vi.mocked(dq.getAttentionCounts).mockResolvedValue({ unanswered: 0, sla_at_risk: 0, failed_messages: 0, templates: 0 });
+    vi.mocked(dq.getCampaignFunnel).mockResolvedValue({ current: null, previous: null });
+    vi.mocked(pl.checkPlanLimit).mockResolvedValue({ allowed: true, limit: -1, current: 0 });
+    mockPrisma.organization.findUnique.mockResolvedValue({ wabaAccessToken: "expired-tok" });
+    const withSettings = {
+      ...mockPrisma,
+      vendorSetting: { findUnique: vi.fn().mockResolvedValue({ value: "1" }) },
+    };
+    const app = Fastify({ logger: false });
+    app.decorate("prisma", withSettings as never);
+    app.addHook("onRequest", async (req) => { req.auth = { userId: "u1", organizationId: "org-1", role: "admin", permissions: {}, teamId: null, teamRole: null } as never; });
+    await app.register(analyticsRouter, { prefix: "/v1" });
+    const res = await app.inject({ method: "GET", url: "/v1/analytics/dashboard" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.attention).toContainEqual(
+      expect.objectContaining({
+        key: "whatsapp_disconnected",
+        severity: "critical",
+        label: "WhatsApp token expired — reconnect needed",
+      }),
+    );
+    await app.close();
+  });
+
   it("defaults range 7d and tz UTC", async () => {
     await mocks();
     const app = await appAs({}, "admin");
