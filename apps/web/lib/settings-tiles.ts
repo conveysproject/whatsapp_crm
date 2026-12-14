@@ -12,6 +12,7 @@ export const SETTINGS_TILES: SettingsTile[] = [
   { href: "/settings/teams", label: "Manage Teams", desc: "Organise agents into teams and control visibility", rule: { perm: "settings_access", sub: "settings_teams" } },
   { href: "/settings/roles", label: "Roles", desc: "Default permissions per role", rule: { adminOnly: true } },
   { href: "/settings/whatsapp-account", label: "WhatsApp Account", desc: "Connect your WABA", rule: { perm: "settings_access", sub: "settings_whatsapp" } },
+  { href: "/settings/chat-widget", label: "Chat Widget", desc: "Add a WhatsApp chat button to your website", rule: { perm: "settings_access" }, isNew: true },
   { href: "/settings/branding", label: "Branding", desc: "Your brand for your clients: name, logo, colors, web address", rule: { parentAdminOnly: true }, isNew: true },
   { href: "/settings/email", label: "Email", desc: "Send your emails from your own address", rule: { parentAdminOnly: true }, isNew: true },
   { href: "/settings/labels", label: "Labels", desc: "Color-coded contact tags", rule: { perm: "settings_access", sub: "settings_tags" } },

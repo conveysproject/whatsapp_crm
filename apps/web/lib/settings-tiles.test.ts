@@ -6,13 +6,13 @@ const hrefs = (user: ReturnType<typeof u>) => visibleSettingsTiles(user).map((t)
 
 describe("visibleSettingsTiles", () => {
   it("admin of a parent organization sees every tile", () => {
-    expect(visibleSettingsTiles(u("admin"), { isParent: true })).toHaveLength(18);
+    expect(visibleSettingsTiles(u("admin"), { isParent: true })).toHaveLength(19);
   });
 
   it("admin of a non-parent sees every tile except Branding and Email", () => {
     for (const org of [undefined, null, {}, { isParent: false }, { hasParent: true }]) {
       const visible = visibleSettingsTiles(u("admin"), org).map((t) => t.href);
-      expect(visible).toHaveLength(16);
+      expect(visible).toHaveLength(17);
       expect(visible).not.toContain("/settings/branding");
       expect(visible).not.toContain("/settings/email");
     }
@@ -28,7 +28,7 @@ describe("visibleSettingsTiles", () => {
     for (const hidden of ["/settings/roles", "/settings/branding", "/settings/email", "/settings/whatsapp-account", "/settings/billing"]) {
       expect(visible).not.toContain(hidden);
     }
-    for (const shown of ["/settings/members", "/settings/teams", "/settings/labels", "/settings/contact-settings", "/settings/canned-responses", "/settings/routing"]) {
+    for (const shown of ["/settings/members", "/settings/teams", "/settings/labels", "/settings/chat-widget", "/settings/contact-settings", "/settings/canned-responses", "/settings/routing"]) {
       expect(visible).toContain(shown);
     }
   });

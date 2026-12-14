@@ -53,6 +53,7 @@ export const BLOCKED_PREFIXES: readonly string[] = [
   "/v1/api-credentials", // public API credentials / auth tokens
   "/v1/webhook-actions",
   "/v1/vendor-settings",
+  "/v1/chat-widget", // live website chat widget config & uploads stay tenant-owned
   "/v1/organizations", // org settings and branding
   "/v1/onboarding",
   "/v1/notifications", // marking notifications read is visible to the tenant

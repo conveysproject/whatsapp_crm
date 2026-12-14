@@ -39,6 +39,15 @@ const nextConfig: NextConfig = {
         source: "/docs/:category/:slug/:og(opengraph-image[^/]*)",
         headers: [{ key: "X-Robots-Tag", value: "noindex, noimageindex" }],
       },
+      {
+        source: "/widget/v1/:path*",
+        headers: [
+          { key: "Access-Control-Allow-Origin", value: "*" },
+          { key: "Cross-Origin-Resource-Policy", value: "cross-origin" },
+          { key: "Cache-Control", value: "public, max-age=300, stale-while-revalidate=3600" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
     ];
   },
 };

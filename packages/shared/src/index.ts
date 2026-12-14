@@ -78,3 +78,4 @@ export * from "./ip.js";
 export * from "./phone.js";
 export * from "./smtp-presets.js";
 export * from "./turnstile.js";
+export * from "./chat-widget.js";

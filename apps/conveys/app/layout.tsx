@@ -2,6 +2,7 @@ import type { ReactNode, JSX } from "react";
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import Script from "next/script";
+import { ConveysWhatsAppWidget } from "@/components/whatsapp-widget";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -137,6 +138,17 @@ export default function RootLayout({ children }: { children: ReactNode }): JSX.E
       </head>
       <body id="top" className="min-h-screen bg-white font-sans text-slate-900">
         {children}
+
+        {/* WhatsApp Chat Widget (uses WBMSG hosted embed if token env is set, else built-in launcher) */}
+        {process.env.NEXT_PUBLIC_CHAT_WIDGET_TOKEN ? (
+          <Script
+            src={`${(process.env.NEXT_PUBLIC_CHAT_WIDGET_ORIGIN ?? "https://wbmsg.com").replace(/\/$/, "")}/widget/v1/widget.js`}
+            data-token={process.env.NEXT_PUBLIC_CHAT_WIDGET_TOKEN}
+            strategy="afterInteractive"
+          />
+        ) : (
+          <ConveysWhatsAppWidget />
+        )}
 
         {/* Tawk.to Live Chat */}
         <Script id="tawk-to" strategy="afterInteractive">

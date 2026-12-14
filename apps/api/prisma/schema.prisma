@@ -98,6 +98,7 @@ model Organization {
   businessHours        BusinessHours[]
   orgAutomationSettings OrgAutomationSettings?
   emailSettings        OrgEmailSettings?
+  chatWidget           ChatWidget?
 
   @@map("organizations")
   @@index([stripeId])
@@ -1958,4 +1959,33 @@ model OrgEmailSettings {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@map("org_email_settings")
+}
+
+model ChatWidget {
+  id                   String       @id @default(uuid())
+  organizationId       String       @unique @map("organization_id")
+  token                String       @unique
+  isActive             Boolean      @default(true) @map("is_active")
+  formFactor           String       @default("full") @map("form_factor")
+  buttonText           String       @default("Chat with us") @map("button_text")
+  colorFrom            String       @default("#12c665") @map("color_from")
+  colorTo              String       @default("#009446") @map("color_to")
+  imagePreset          String       @default("support") @map("image_preset")
+  customImageUrl       String?      @map("custom_image_url")
+  greeting             String       @default("Hi there!")
+  introMessage         String       @default("We are here to help you. Chat with us on WhatsApp for any queries.") @map("intro_message")
+  desktopPosition      String       @default("right") @map("desktop_position")
+  desktopSideSpacing   Int          @default(20) @map("desktop_side_spacing")
+  desktopBottomSpacing Int          @default(20) @map("desktop_bottom_spacing")
+  mobilePosition       String       @default("right") @map("mobile_position")
+  mobileSideSpacing    Int          @default(16) @map("mobile_side_spacing")
+  mobileBottomSpacing  Int          @default(16) @map("mobile_bottom_spacing")
+  phoneNumber          String       @default("") @map("phone_number")
+  prefilledMessage     String       @default("Hi! I would like to know more.") @map("prefilled_message")
+  createdAt            DateTime     @default(now()) @map("created_at")
+  updatedAt            DateTime     @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("chat_widgets")
 }

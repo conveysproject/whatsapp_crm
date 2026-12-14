@@ -41,6 +41,7 @@ import { billingGatewayWebhooksRouter } from "./billing-gateway-webhooks.js";
 import { registerRouter } from "./register.js";
 import { contactsImportRouter } from "./contacts-import.js";
 import { vendorSettingsRouter } from "./vendor-settings.js";
+import { chatWidgetRouter } from "./chat-widget.js";
 import { cannedResponsesRouter } from "./canned-responses.js";
 import { ntCampaignPresetsRouter } from "./nt-campaign-presets.js";
 import { whatsappAccountRouter } from "./whatsapp-account.js";
@@ -120,6 +121,7 @@ export const routes: FastifyPluginAsync = async (fastify) => {
   await fastify.register(authRouter, { prefix: "/v1/auth" });
   await fastify.register(registerRouter, { prefix: "/v1" });
   await fastify.register(vendorSettingsRouter, { prefix: "/v1" });
+  await fastify.register(chatWidgetRouter, { prefix: "/v1" });
   await fastify.register(cannedResponsesRouter, { prefix: "/v1" });
   await fastify.register(ntCampaignPresetsRouter, { prefix: "/v1" });
   await fastify.register(whatsappAccountRouter, { prefix: "/v1" });
