@@ -21,7 +21,10 @@ export function formFromWidgetConfig(cfg: ChatWidgetConfig): ChatWidgetFormValue
     colorTo: cfg.colorTo,
     imagePreset: cfg.imagePreset,
     greeting: cfg.greeting,
+    headerSubtitle: cfg.headerSubtitle,
     introMessage: cfg.introMessage,
+    ctaText: cfg.ctaText,
+    hidePoweredBy: cfg.hidePoweredBy,
     desktopPosition: cfg.desktopPosition,
     desktopSideSpacing: cfg.desktopSideSpacing,
     desktopBottomSpacing: cfg.desktopBottomSpacing,
@@ -63,10 +66,23 @@ export function validateChatWidgetForm(v: ChatWidgetFormValues): ChatWidgetFormE
     errs.greeting = "Angle brackets (< or >) are not allowed.";
   }
 
+  if (v.headerSubtitle.trim().length > CHAT_WIDGET_LIMITS.headerSubtitleMax) {
+    errs.headerSubtitle = `Keep header subtitle within ${CHAT_WIDGET_LIMITS.headerSubtitleMax} characters.`;
+  } else if (/[<>]/.test(v.headerSubtitle)) {
+    errs.headerSubtitle = "Angle brackets (< or >) are not allowed.";
+  }
+
   if (v.introMessage.trim().length > CHAT_WIDGET_LIMITS.introMessageMax) {
     errs.introMessage = `Keep intro message within ${CHAT_WIDGET_LIMITS.introMessageMax} characters.`;
   } else if (/[<>]/.test(v.introMessage)) {
     errs.introMessage = "Angle brackets (< or >) are not allowed.";
+  }
+
+  const cta = v.ctaText.trim();
+  if (cta.length < 1 || cta.length > CHAT_WIDGET_LIMITS.ctaTextMax) {
+    errs.ctaText = `Enter 1 to ${CHAT_WIDGET_LIMITS.ctaTextMax} characters.`;
+  } else if (/[<>]/.test(cta)) {
+    errs.ctaText = "Angle brackets (< or >) are not allowed.";
   }
 
   if (!WIDGET_POSITIONS.includes(v.desktopPosition)) errs.desktopPosition = "Invalid desktop position.";

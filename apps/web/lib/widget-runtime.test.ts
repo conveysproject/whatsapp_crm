@@ -136,7 +136,9 @@ describe("public widget.js runtime", () => {
               imagePreset: "support",
               customImageUrl: null,
               greeting: "Hello!",
+              headerSubtitle: "Replies quickly on WhatsApp",
               introMessage: "Need help?",
+              ctaText: "Start Chat on WhatsApp",
               desktopPosition: "right",
               desktopSideSpacing: 24,
               desktopBottomSpacing: 28,
@@ -173,14 +175,21 @@ describe("public widget.js runtime", () => {
     const labelSpan = launcher.children[0]!;
     expect(labelSpan.textContent).toBe("Chat <Now>");
 
+    // Header renders greeting + optional subtitle
+    const hdr = card.children[0]!;
+    const hdrText = hdr.children[0]!;
+    expect(hdrText.children[0]!.textContent).toBe("Hello!");
+    expect(hdrText.children[1]!.textContent).toBe("Replies quickly on WhatsApp");
+
     // Clicking launcher opens card
     launcher.click();
     expect(card.classList.contains("open")).toBe(true);
 
-    // Start Chat href has substituted pageTitle and digits-only phone
+    // Start Chat href has substituted pageTitle, digits-only phone, and custom CTA text
     const cardBody = card.children[1]!;
     const startLink = cardBody.children.find((c) => c.tagName === "a")!;
     expect(startLink.href).toBe("https://wa.me/919907072035?text=Question%20about%20Pricing%20Page");
+    expect(startLink.children[0]!.textContent).toBe("Start Chat on WhatsApp");
 
     // Programmatic hide/show works
     (fakeWindow["waWidget"] as (cmd: string) => void)("hide");

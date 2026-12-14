@@ -32,7 +32,9 @@ export const WIDGET_COLOR_PRESETS: readonly WidgetColorPreset[] = [
 export const CHAT_WIDGET_LIMITS = {
   buttonTextMax: 40,
   greetingMax: 80,
+  headerSubtitleMax: 100,
   introMessageMax: 280,
+  ctaTextMax: 40,
   prefilledMessageMax: 500,
   spacingMin: 0,
   spacingMax: 200,
@@ -49,7 +51,10 @@ export interface ChatWidgetConfig {
   imagePreset: WidgetImagePreset;
   customImageUrl: string | null;
   greeting: string;
+  headerSubtitle: string;
   introMessage: string;
+  ctaText: string;
+  hidePoweredBy: boolean;
   desktopPosition: WidgetPosition;
   desktopSideSpacing: number;
   desktopBottomSpacing: number;
@@ -69,7 +74,10 @@ export interface ChatWidgetUpdateInput {
   colorTo: string;
   imagePreset: WidgetImagePreset;
   greeting: string;
+  headerSubtitle: string;
   introMessage: string;
+  ctaText: string;
+  hidePoweredBy: boolean;
   desktopPosition: WidgetPosition;
   desktopSideSpacing: number;
   desktopBottomSpacing: number;
@@ -88,7 +96,9 @@ export interface PublicChatWidgetConfig {
   imagePreset: WidgetImagePreset;
   customImageUrl: string | null;
   greeting: string;
+  headerSubtitle: string;
   introMessage: string;
+  ctaText: string;
   desktopPosition: WidgetPosition;
   desktopSideSpacing: number;
   desktopBottomSpacing: number;
@@ -109,7 +119,10 @@ export const CHAT_WIDGET_DEFAULTS: Omit<ChatWidgetConfig, "token" | "hasSaved" |
   imagePreset: "support",
   customImageUrl: null,
   greeting: "Hi there!",
+  headerSubtitle: "",
   introMessage: "We are here to help you. Chat with us on WhatsApp for any queries.",
+  ctaText: "Start Chat",
+  hidePoweredBy: false,
   desktopPosition: "right",
   desktopSideSpacing: 20,
   desktopBottomSpacing: 20,

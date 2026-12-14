@@ -115,7 +115,14 @@ export function ChatWidgetPreview({
                   className="flex items-start justify-between gap-2 px-4 py-3 text-white"
                   style={{ background: gradient }}
                 >
-                  <p className="text-sm font-bold leading-snug break-words">{values.greeting || "Hi there!"}</p>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold leading-snug break-words">{values.greeting || "Hi there!"}</p>
+                    {values.headerSubtitle.trim() && (
+                      <p className="mt-0.5 text-[11px] leading-snug text-white/90 break-words">
+                        {values.headerSubtitle}
+                      </p>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
@@ -165,11 +172,11 @@ export function ChatWidgetPreview({
                     style={{ background: gradient }}
                   >
                     <WhatsAppGlyph className="w-4 h-4" />
-                    <span>Start Chat</span>
+                    <span>{values.ctaText.trim() || "Start Chat"}</span>
                   </a>
                 </div>
 
-                {!brand.hidePoweredBy && (
+                {!(values.hidePoweredBy || brand.hidePoweredBy) && (
                   <div className="pb-2.5 text-center text-[10px] text-gray-400">Powered by {brand.name}</div>
                 )}
               </div>

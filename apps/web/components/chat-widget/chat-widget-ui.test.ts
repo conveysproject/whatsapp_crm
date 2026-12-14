@@ -13,7 +13,9 @@ const VALUES = {
   ...CHAT_WIDGET_DEFAULTS,
   phoneNumber: "919907072035",
   greeting: "Welcome!",
+  headerSubtitle: "Replies in minutes",
   introMessage: "Ask our team anything.",
+  ctaText: "Start Chat on WhatsApp",
   prefilledMessage: "Hi team",
 };
 
@@ -31,16 +33,18 @@ describe("chat-widget UI components", () => {
       )
     );
     expect(shown).toContain("Welcome!");
+    expect(shown).toContain("Replies in minutes");
     expect(shown).toContain("Ask our team anything.");
+    expect(shown).toContain("Start Chat on WhatsApp");
     expect(shown).toContain("Chat with us");
     expect(shown).toContain("Powered by Acme Desk");
     expect(shown).toContain("https://wa.me/919907072035?text=Hi%20team");
 
     const hidden = renderToStaticMarkup(
       inBrand(
-        brandOf({ name: "Acme Desk", hidePoweredBy: true }),
+        brandOf({ name: "Acme Desk", hidePoweredBy: false }),
         h(ChatWidgetPreview, {
-          values: { ...VALUES, formFactor: "mini" },
+          values: { ...VALUES, formFactor: "mini", hidePoweredBy: true },
           customImageUrl: null,
           device: "mobile",
           onDeviceChange: noop,

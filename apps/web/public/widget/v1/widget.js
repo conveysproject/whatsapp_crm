@@ -178,7 +178,9 @@
       ".card{width:min(340px,calc(100vw - 32px));background:#fff;border-radius:18px;border:1px solid rgba(15,23,42,.08);box-shadow:0 20px 45px rgba(15,23,42,.18);overflow:hidden;opacity:0;transform:translateY(10px) scale(.97);pointer-events:none;transition:opacity .18s ease,transform .18s ease;display:none;}" +
       ".card.open{display:block;opacity:1;transform:translateY(0) scale(1);pointer-events:auto;}" +
       ".hdr{padding:16px 18px;color:#fff;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;background:" + gradient + ";}" +
-      ".hdr-title{font-size:16px;font-weight:700;line-height:1.25;word-break:break-word;}" +
+      ".hdr-text{min-width:0;}" +
+      ".hdr-title{font-size:15.5px;font-weight:700;line-height:1.25;word-break:break-word;}" +
+      ".hdr-sub{font-size:12px;line-height:1.35;color:rgba(255,255,255,.92);margin-top:2px;word-break:break-word;}" +
       ".close{background:rgba(255,255,255,.2);border:none;color:#fff;width:28px;height:28px;border-radius:999px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1;flex-shrink:0;}" +
       ".close:hover{background:rgba(255,255,255,.32);}" +
       ".body{padding:16px 18px;display:flex;flex-direction:column;gap:12px;background:#fff;color:#1e293b;}" +
@@ -210,9 +212,18 @@
 
     var hdr = document.createElement("div");
     hdr.className = "hdr";
+    var hdrText = document.createElement("div");
+    hdrText.className = "hdr-text";
     var hdrTitle = document.createElement("div");
     hdrTitle.className = "hdr-title";
     hdrTitle.textContent = cfg.greeting || "Hi there!";
+    hdrText.appendChild(hdrTitle);
+    if (cfg.headerSubtitle) {
+      var hdrSub = document.createElement("div");
+      hdrSub.className = "hdr-sub";
+      hdrSub.textContent = cfg.headerSubtitle;
+      hdrText.appendChild(hdrSub);
+    }
     var closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "close";
@@ -222,7 +233,7 @@
       state.isOpen = false;
       syncOpenState();
     });
-    hdr.appendChild(hdrTitle);
+    hdr.appendChild(hdrText);
     hdr.appendChild(closeBtn);
 
     var body = document.createElement("div");
@@ -264,7 +275,7 @@
     startBtn.rel = "noopener noreferrer";
     startBtn.innerHTML = WA_ICON_SVG;
     var startTxt = document.createElement("span");
-    startTxt.textContent = "Start Chat";
+    startTxt.textContent = cfg.ctaText || "Start Chat";
     startBtn.appendChild(startTxt);
 
     var updateHref = function () {

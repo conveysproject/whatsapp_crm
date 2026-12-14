@@ -304,6 +304,19 @@ export function ChatWidgetCustomizeForm({
           </div>
         </div>
         {uploadError && <p className="text-xs text-red-600">{uploadError}</p>}
+
+        <label className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2 text-xs cursor-pointer">
+          <div>
+            <p className="font-medium text-gray-800">Hide &ldquo;Powered by&rdquo; footer</p>
+            <p className="text-[11px] text-gray-500">Keep the popup card clean without a footer credit</p>
+          </div>
+          <input
+            type="checkbox"
+            checked={values.hidePoweredBy}
+            onChange={(e) => onChange({ hidePoweredBy: e.target.checked })}
+            className="h-4 w-4 accent-brand-600"
+          />
+        </label>
       </Accordion>
 
       {/* 3. Set your welcome message */}
@@ -329,6 +342,22 @@ export function ChatWidgetCustomizeForm({
         </div>
 
         <div className="space-y-1">
+          <label htmlFor="cw-subtitle" className="block text-xs font-medium text-gray-700">
+            Header Subtitle <span className="font-normal text-gray-400">(optional)</span>
+          </label>
+          <input
+            id="cw-subtitle"
+            type="text"
+            maxLength={CHAT_WIDGET_LIMITS.headerSubtitleMax}
+            placeholder="e.g. Replies quickly on WhatsApp"
+            value={values.headerSubtitle}
+            onChange={(e) => onChange({ headerSubtitle: e.target.value })}
+            className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+          />
+          {errors.headerSubtitle && <p className="text-xs text-red-600">{errors.headerSubtitle}</p>}
+        </div>
+
+        <div className="space-y-1">
           <label htmlFor="cw-intro" className="block text-xs font-medium text-gray-700">
             Intro Message
           </label>
@@ -341,6 +370,22 @@ export function ChatWidgetCustomizeForm({
             className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
           />
           {errors.introMessage && <p className="text-xs text-red-600">{errors.introMessage}</p>}
+        </div>
+
+        <div className="space-y-1">
+          <label htmlFor="cw-cta-text" className="block text-xs font-medium text-gray-700">
+            Start Chat Button Label
+          </label>
+          <input
+            id="cw-cta-text"
+            type="text"
+            maxLength={CHAT_WIDGET_LIMITS.ctaTextMax}
+            placeholder="Start Chat"
+            value={values.ctaText}
+            onChange={(e) => onChange({ ctaText: e.target.value })}
+            className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+          />
+          {errors.ctaText && <p className="text-xs text-red-600">{errors.ctaText}</p>}
         </div>
       </Accordion>
 

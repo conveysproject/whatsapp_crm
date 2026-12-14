@@ -269,7 +269,7 @@ export const chatWidgetRouter: FastifyPluginAsync = async (fastify) => {
       }
 
       const brand = await resolveBrand(fastify.prisma, row.organizationId);
-      const poweredBy = brand.hidePoweredBy ? null : brand.name;
+      const poweredBy = row.hidePoweredBy || brand.hidePoweredBy ? null : brand.name;
       const customUrl =
         row.imagePreset === "custom" && row.customImageUrl && isAllowedAssetUrl(row.customImageUrl)
           ? row.customImageUrl

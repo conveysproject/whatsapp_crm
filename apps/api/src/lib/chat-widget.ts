@@ -86,9 +86,26 @@ export function validateChatWidgetInput(
     return fail("greeting", `Greeting must be 1 to ${CHAT_WIDGET_LIMITS.greetingMax} characters without < or >`);
   }
 
+  const rawSubtitle = o["headerSubtitle"] === undefined ? "" : o["headerSubtitle"];
+  const headerSubtitle = cleanSingleLine(rawSubtitle, CHAT_WIDGET_LIMITS.headerSubtitleMax);
+  if (headerSubtitle === null) {
+    return fail("headerSubtitle", `Header subtitle must be at most ${CHAT_WIDGET_LIMITS.headerSubtitleMax} characters without < or >`);
+  }
+
   const introMessage = cleanMultiLine(o["introMessage"], CHAT_WIDGET_LIMITS.introMessageMax);
   if (introMessage === null) {
     return fail("introMessage", `Intro message must be at most ${CHAT_WIDGET_LIMITS.introMessageMax} characters without < or >`);
+  }
+
+  const rawCta = o["ctaText"] === undefined ? CHAT_WIDGET_DEFAULTS.ctaText : o["ctaText"];
+  const ctaText = cleanSingleLine(rawCta, CHAT_WIDGET_LIMITS.ctaTextMax);
+  if (ctaText === null || ctaText.length < 1) {
+    return fail("ctaText", `Button label must be 1 to ${CHAT_WIDGET_LIMITS.ctaTextMax} characters without < or >`);
+  }
+
+  const hidePoweredBy = o["hidePoweredBy"] === undefined ? false : o["hidePoweredBy"];
+  if (typeof hidePoweredBy !== "boolean") {
+    return fail("hidePoweredBy", "hidePoweredBy must be true or false");
   }
 
   const desktopPosition = o["desktopPosition"];
@@ -130,7 +147,10 @@ export function validateChatWidgetInput(
       colorTo: o["colorTo"].trim().toLowerCase(),
       imagePreset: imagePreset as WidgetImagePreset,
       greeting,
+      headerSubtitle,
       introMessage,
+      ctaText,
+      hidePoweredBy,
       desktopPosition: desktopPosition as WidgetPosition,
       desktopSideSpacing,
       desktopBottomSpacing,
@@ -153,7 +173,10 @@ export interface ChatWidgetRow {
   imagePreset: string;
   customImageUrl: string | null;
   greeting: string;
+  headerSubtitle: string;
   introMessage: string;
+  ctaText: string;
+  hidePoweredBy: boolean;
   desktopPosition: string;
   desktopSideSpacing: number;
   desktopBottomSpacing: number;
@@ -192,7 +215,10 @@ export function toChatWidgetConfig(
       : CHAT_WIDGET_DEFAULTS.imagePreset,
     customImageUrl: row.customImageUrl,
     greeting: row.greeting,
+    headerSubtitle: row.headerSubtitle,
     introMessage: row.introMessage,
+    ctaText: row.ctaText,
+    hidePoweredBy: row.hidePoweredBy,
     desktopPosition: row.desktopPosition === "left" ? "left" : "right",
     desktopSideSpacing: row.desktopSideSpacing,
     desktopBottomSpacing: row.desktopBottomSpacing,
@@ -219,7 +245,9 @@ export function toPublicChatWidgetConfig(
     imagePreset: cfg.imagePreset === "custom" && !customImageUrl ? "none" : cfg.imagePreset,
     customImageUrl,
     greeting: cfg.greeting,
+    headerSubtitle: cfg.headerSubtitle,
     introMessage: cfg.introMessage,
+    ctaText: cfg.ctaText,
     desktopPosition: cfg.desktopPosition,
     desktopSideSpacing: cfg.desktopSideSpacing,
     desktopBottomSpacing: cfg.desktopBottomSpacing,

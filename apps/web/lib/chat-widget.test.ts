@@ -27,12 +27,16 @@ describe("chat-widget web helpers", () => {
       buttonText: "",
       colorFrom: "nope",
       greeting: "<script>",
+      headerSubtitle: "<bad>",
+      ctaText: "",
       desktopSideSpacing: 250,
       phoneNumber: "123",
     });
     expect(bad.buttonText).toBeDefined();
     expect(bad.colorFrom).toBeDefined();
     expect(bad.greeting).toBeDefined();
+    expect(bad.headerSubtitle).toBeDefined();
+    expect(bad.ctaText).toBeDefined();
     expect(bad.desktopSideSpacing).toBeDefined();
     expect(bad.phoneNumber).toBeDefined();
   });

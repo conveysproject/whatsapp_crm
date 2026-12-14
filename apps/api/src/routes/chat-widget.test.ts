@@ -87,7 +87,10 @@ const VALID_BODY = {
   colorTo: "#009446",
   imagePreset: "support",
   greeting: "Hi there!",
+  headerSubtitle: "Replies quickly on WhatsApp",
   introMessage: "Ask us anything on WhatsApp.",
+  ctaText: "Start Chat on WhatsApp",
+  hidePoweredBy: false,
   desktopPosition: "right",
   desktopSideSpacing: 20,
   desktopBottomSpacing: 20,
@@ -110,7 +113,10 @@ const STORED_ROW = {
   imagePreset: "support",
   customImageUrl: null as string | null,
   greeting: "Hi there!",
+  headerSubtitle: "Replies quickly on WhatsApp",
   introMessage: "Ask us anything on WhatsApp.",
+  ctaText: "Start Chat on WhatsApp",
+  hidePoweredBy: false,
   desktopPosition: "right",
   desktopSideSpacing: 20,
   desktopBottomSpacing: 20,
@@ -159,6 +165,8 @@ describe("validateChatWidgetInput", () => {
 
   it("rejects XSS brackets, bad hex colors, out-of-range spacing, and invalid phone", () => {
     expect(validateChatWidgetInput({ ...VALID_BODY, greeting: "<script>" }).ok).toBe(false);
+    expect(validateChatWidgetInput({ ...VALID_BODY, headerSubtitle: "<b>sub</b>" }).ok).toBe(false);
+    expect(validateChatWidgetInput({ ...VALID_BODY, ctaText: "" }).ok).toBe(false);
     expect(validateChatWidgetInput({ ...VALID_BODY, introMessage: "hi <b>" }).ok).toBe(false);
     expect(validateChatWidgetInput({ ...VALID_BODY, colorFrom: "green" }).ok).toBe(false);
     expect(validateChatWidgetInput({ ...VALID_BODY, desktopSideSpacing: 500 }).ok).toBe(false);
@@ -265,12 +273,19 @@ describe("chat-widget routes", () => {
     expect(res.headers["cache-control"]).toBe("public, max-age=60");
     const body = res.json() as { data: Record<string, unknown> };
     expect(body.data["poweredBy"]).toBe("Acme");
+    expect(body.data["headerSubtitle"]).toBe("Replies quickly on WhatsApp");
+    expect(body.data["ctaText"]).toBe("Start Chat on WhatsApp");
     expect(body.data["organizationId"]).toBeUndefined();
     expect(body.data["token"]).toBeUndefined();
 
     mockResolveBrand.mockResolvedValue({ name: "Acme", hidePoweredBy: true });
     const hiddenRes = await app.inject({ method: "GET", url: `/v1/public/chat-widget/${STORED_ROW.token}` });
     expect((hiddenRes.json() as { data: { poweredBy: null } }).data.poweredBy).toBeNull();
+
+    mockResolveBrand.mockResolvedValue({ name: "Acme", hidePoweredBy: false });
+    mockPrisma.chatWidget.findUnique.mockResolvedValue({ ...STORED_ROW, hidePoweredBy: true });
+    const widgetHiddenRes = await app.inject({ method: "GET", url: `/v1/public/chat-widget/${STORED_ROW.token}` });
+    expect((widgetHiddenRes.json() as { data: { poweredBy: null } }).data.poweredBy).toBeNull();
     await app.close();
   });
 });
