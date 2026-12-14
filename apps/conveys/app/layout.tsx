@@ -2,7 +2,6 @@ import type { ReactNode, JSX } from "react";
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import Script from "next/script";
-import { ConveysWhatsAppWidget } from "@/components/whatsapp-widget";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -139,35 +138,12 @@ export default function RootLayout({ children }: { children: ReactNode }): JSX.E
       <body id="top" className="min-h-screen bg-white font-sans text-slate-900">
         {children}
 
-        {/* WhatsApp Chat Widget (uses WBMSG hosted embed if token env is set, else built-in launcher) */}
-        {process.env.NEXT_PUBLIC_CHAT_WIDGET_TOKEN ? (
-          <Script
-            src={`${(process.env.NEXT_PUBLIC_CHAT_WIDGET_ORIGIN ?? "https://wbmsg.com").replace(/\/$/, "")}/widget/v1/widget.js`}
-            data-token={process.env.NEXT_PUBLIC_CHAT_WIDGET_TOKEN}
-            strategy="afterInteractive"
-          />
-        ) : (
-          <ConveysWhatsAppWidget />
-        )}
-
-        {/* Tawk.to Live Chat */}
-        <Script id="tawk-to" strategy="afterInteractive">
-          {`
-            window.Tawk_API = window.Tawk_API || {};
-            if (!window.__tawkLoaded) {
-              window.__tawkLoaded = true;
-              window.Tawk_LoadStart = new Date();
-              (function () {
-                var s1 = document.createElement("script"), s0 = document.getElementsByTagName("script")[0];
-                s1.async = true;
-                s1.src = "https://embed.tawk.to/6a8d9f787f08c0344498a708/1k0sjdsk2";
-                s1.charset = "UTF-8";
-                s1.setAttribute("crossorigin", "*");
-                s0.parentNode.insertBefore(s1, s0);
-              })();
-            }
-          `}
-        </Script>
+        {/* WhatsApp Chat Widget */}
+        <Script
+          src="https://wbmsg.com/widget/v1/widget.js"
+          data-token="cw_86cd0c7adfd5e5d8ad02e4b2"
+          strategy="afterInteractive"
+        />
 
         {/* Google Analytics 4 */}
         <Script

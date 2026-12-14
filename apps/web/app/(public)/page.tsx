@@ -3,7 +3,7 @@ import Image from "next/image";
 import type { JSX } from "react";
 import type { Metadata } from "next";
 import PricingSection from "./pricing-section";
-import TawkChat from "./tawk-chat";
+import PublicChatWidget from "./public-chat-widget";
 import { bricolage, dmSans } from "@/lib/fonts";
 import { fetchPublicPricing, freeAllowanceLabel } from "@/lib/public-pricing";
 import { faqPageSchema, softwareApplicationSchema } from "@/lib/docs/structured-data";
@@ -92,7 +92,7 @@ export default async function LandingPage(): Promise<JSX.Element> {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(homeFaqLd) }}
         />
       )}
-      <TawkChat />
+      <PublicChatWidget />
       <style>{`
         .tr {
           --g: #0BBF77; --g7: #089058; --g9: #08452E;
