@@ -77,6 +77,9 @@ describe("PUT /v1/vendor-settings", () => {
     "plan_limit_team_members",
     "  Plan_Feature_API_Access ",
     "PLAN_LIMIT_FLOWS",
+    "data_localization_region",
+    "data_localization_status",
+    "wa_register_pin",
   ])("rejects the platform-controlled key %j with 400 and writes nothing", async (key) => {
     const res = await app.inject({
       method: "PUT",

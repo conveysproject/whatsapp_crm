@@ -76,11 +76,14 @@ describe("nextDelayMs ladder", () => {
 
 describe("processOrg", () => {
   it("registers an unregistered number once, stores state and an audit row (no secrets)", async () => {
-    const { deps, store, audits, calls } = makeDeps(base(), [unregistered, { status: 200, body: { success: true } }, registered]);
+    const { deps, store, audits, calls } = makeDeps(base(), [unregistered, { status: 200, body: { success: true } }, { status: 200, body: { success: true } }, registered]);
     const r = await processOrg(deps, "org-1");
     expect(r).toMatchObject({ outcome: "registered", nextDelayMs: null });
-    expect(calls.map((c) => c.method)).toEqual(["GET", "POST", "GET"]);
-    expect(JSON.parse(calls[1]!.body!)).toEqual({ messaging_product: "whatsapp", pin: "424242" });
+    expect(calls.map((c) => c.method)).toEqual(["GET", "POST", "POST", "GET"]);
+    expect(JSON.parse(calls[1]!.body!)).toEqual({
+      storage_configuration: { status: "IN_COUNTRY_STORAGE_ENABLED", data_localization_region: "IN" },
+    });
+    expect(JSON.parse(calls[2]!.body!)).toEqual({ messaging_product: "whatsapp", pin: "424242" });
     expect(store["wa_register_pin"]).toBe("424242");
     expect(store["wa_register_done"]).toBe("true");
     expect(store["phone_info_status"]).toBe("CONNECTED");
@@ -92,20 +95,21 @@ describe("processOrg", () => {
   });
 
   it("reuses the stored PIN on a retry", async () => {
-    const { deps, calls } = makeDeps(base({ wa_register_pin: "111111" }), [unregistered, { status: 200, body: { success: true } }, registered]);
+    const { deps, calls } = makeDeps(base({ wa_register_pin: "111111" }), [unregistered, { status: 200, body: { success: true } }, { status: 200, body: { success: true } }, registered]);
     await processOrg(deps, "org-1");
-    expect(JSON.parse(calls[1]!.body!).pin).toBe("111111");
+    expect(JSON.parse(calls[2]!.body!).pin).toBe("111111");
   });
 
-  it("includes data_localization_region=IN during registration when configured", async () => {
-    const { deps, store, calls } = makeDeps(base(), [unregistered, { status: 200, body: { success: true } }, registered]);
-    deps.defaultDataLocalizationRegion = "IN";
+  it("always sends IN storage settings before registering even if an org setting tried to disable it", async () => {
+    const { deps, store, calls } = makeDeps(base({ data_localization_region: "OFF" }), [unregistered, { status: 200, body: { success: true } }, { status: 200, body: { success: true } }, registered]);
     const r = await processOrg(deps, "org-1");
     expect(r.outcome).toBe("registered");
     expect(JSON.parse(calls[1]!.body!)).toEqual({
+      storage_configuration: { status: "IN_COUNTRY_STORAGE_ENABLED", data_localization_region: "IN" },
+    });
+    expect(JSON.parse(calls[2]!.body!)).toEqual({
       messaging_product: "whatsapp",
       pin: "424242",
-      data_localization_region: "IN",
     });
     expect(store["data_localization_status"]).toBe("IN_COUNTRY_STORAGE_ENABLED");
     expect(store["data_localization_region"]).toBe("IN");
@@ -165,21 +169,21 @@ describe("processOrg", () => {
 
   it("register failure counts an attempt, backs off, and gives up at the limit", async () => {
     const failed = { status: 400, body: { error: { type: "OAuthException", code: 133005 } } };
-    const first = makeDeps(base(), [unregistered, failed]);
+    const first = makeDeps(base(), [unregistered, { status: 200, body: { success: true } }, failed]);
     const r1 = await processOrg(first.deps, "org-1");
     expect(r1.outcome).toBe("register_failed");
     expect(r1.nextDelayMs).toBe(15 * 60e3);
     expect(first.store["wa_register_attempts"]).toBe("1");
     expect(first.store["wa_register_last_result"]).not.toContain("424242");
 
-    const last = makeDeps(base({ wa_register_attempts: String(MAX_ATTEMPTS - 1) }), [unregistered, failed]);
+    const last = makeDeps(base({ wa_register_attempts: String(MAX_ATTEMPTS - 1) }), [unregistered, { status: 200, body: { success: true } }, failed]);
     const r2 = await processOrg(last.deps, "org-1");
     expect(r2).toMatchObject({ outcome: "register_failed", nextDelayMs: null });
     expect(last.store["wa_register_attempts"]).toBe(String(MAX_ATTEMPTS));
   });
 
   it("register ok but status not yet connected: counts an attempt and re-checks later", async () => {
-    const { deps, store } = makeDeps(base(), [unregistered, { status: 200, body: { success: true } }, unregistered]);
+    const { deps, store } = makeDeps(base(), [unregistered, { status: 200, body: { success: true } }, { status: 200, body: { success: true } }, unregistered]);
     const r = await processOrg(deps, "org-1");
     expect(r.outcome).toBe("registered_not_connected");
     expect(r.nextDelayMs).toBe(15 * 60e3);

@@ -83,10 +83,26 @@ describe("sendMarketingTemplateMessage (MM Lite)", () => {
 });
 
 describe("India Local Storage (data_localization_region)", () => {
-  it("defaults to IN unless disabled via org setting or env", () => {
+  it("always defaults to IN for all users", () => {
     expect(resolveDefaultDataLocalizationRegion()).toBe("IN");
-    expect(resolveDefaultDataLocalizationRegion("SG")).toBe("SG");
-    expect(resolveDefaultDataLocalizationRegion("OFF")).toBeNull();
+  });
+
+  it("skips deregistration when IN local storage is already enabled at Meta", async () => {
+    mockPrisma.vendorSetting.findMany.mockResolvedValue([
+      { key: "current_phone_number_id", value: "pn-1" },
+      { key: "whatsapp_access_token", value: "tok" },
+    ]);
+    mockPrisma.vendorSetting.upsert.mockResolvedValue({});
+
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ status: "CONNECTED", platform_type: "CLOUD_API" }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ storage_configuration: { status: "IN_COUNTRY_STORAGE_ENABLED", data_localization_region: "IN" } }) });
+    vi.stubGlobal("fetch", fetchFn);
+
+    const res = await configureLocalStorage("org-1", { region: "IN" });
+    expect(res).toEqual({ status: "IN_COUNTRY_STORAGE_ENABLED", region: "IN", alreadyEnabled: true });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
   it("deregisters, applies IN storage_configuration, and re-registers an already-connected number", async () => {
@@ -101,6 +117,7 @@ describe("India Local Storage (data_localization_region)", () => {
     const fetchFn = vi
       .fn()
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ status: "CONNECTED", platform_type: "CLOUD_API" }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ storage_configuration: { status: "IN_COUNTRY_STORAGE_DISABLED" } }) })
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ success: true }) })
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ success: true }) })
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ success: true }) });
@@ -110,17 +127,17 @@ describe("India Local Storage (data_localization_region)", () => {
     expect(res).toEqual({ status: "IN_COUNTRY_STORAGE_ENABLED", region: "IN" });
     expect(fetchFn.mock.calls.map((c) => String(c[0]).split("/").pop())).toEqual([
       "pn-1?fields=status,platform_type,is_on_biz_app",
+      "settings",
       "deregister",
       "settings",
       "register",
     ]);
-    expect(JSON.parse((fetchFn.mock.calls[2]![1] as { body: string }).body)).toEqual({
+    expect(JSON.parse((fetchFn.mock.calls[3]![1] as { body: string }).body)).toEqual({
       storage_configuration: { status: "IN_COUNTRY_STORAGE_ENABLED", data_localization_region: "IN" },
     });
-    expect(JSON.parse((fetchFn.mock.calls[3]![1] as { body: string }).body)).toEqual({
+    expect(JSON.parse((fetchFn.mock.calls[4]![1] as { body: string }).body)).toEqual({
       messaging_product: "whatsapp",
       pin: "654321",
-      data_localization_region: "IN",
     });
   });
 
@@ -132,7 +149,10 @@ describe("India Local Storage (data_localization_region)", () => {
     ]);
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ status: "CONNECTED", platform_type: "CLOUD_API", is_on_biz_app: true }) }),
+      vi
+        .fn()
+        .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ status: "CONNECTED", platform_type: "CLOUD_API", is_on_biz_app: true }) })
+        .mockResolvedValueOnce({ ok: false, status: 400, json: async () => ({}) }),
     );
     await expect(configureLocalStorage("org-1", { region: "IN", pin: "123456" })).rejects.toMatchObject({
       code: "COEXISTENCE_UNSUPPORTED",
@@ -151,6 +171,7 @@ describe("India Local Storage (data_localization_region)", () => {
       vi
         .fn()
         .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ status: "CONNECTED", platform_type: "CLOUD_API", is_on_biz_app: false }) })
+        .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ storage_configuration: { status: "IN_COUNTRY_STORAGE_DISABLED" } }) })
         .mockResolvedValueOnce({
           ok: false,
           status: 400,

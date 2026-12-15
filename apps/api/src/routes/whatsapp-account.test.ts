@@ -433,31 +433,27 @@ describe("settings_whatsapp sub gate", () => {
   });
 });
 
-describe("India Local Storage & MM Lite endpoints", () => {
+describe("India Local Storage removed for tenants & MM Lite endpoints", () => {
   let app: FastifyInstance;
   beforeEach(async () => { vi.resetModules(); vi.clearAllMocks(); app = await buildApp(); });
   afterEach(async () => { await app.close(); });
 
-  it("GET /v1/whatsapp-account/local-storage returns Meta storage status", async () => {
-    const res = await app.inject({ method: "GET", url: "/v1/whatsapp-account/local-storage" });
-    expect(res.statusCode).toBe(200);
-    expect(res.json<{ data: { status: string; region: string } }>().data).toMatchObject({
-      status: "IN_COUNTRY_STORAGE_ENABLED",
-      region: "IN",
-    });
+  it("tenant /v1/whatsapp-account/local-storage GET and POST endpoints are removed", async () => {
+    const getRes = await app.inject({ method: "GET", url: "/v1/whatsapp-account/local-storage" });
+    const postRes = await app.inject({ method: "POST", url: "/v1/whatsapp-account/local-storage", payload: { region: "SG" } });
+    expect(getRes.statusCode).toBe(404);
+    expect(postRes.statusCode).toBe(404);
   });
 
-  it("POST /v1/whatsapp-account/local-storage enables IN local storage", async () => {
+  it("POST /v1/whatsapp-account/register-phone ignores user region override", async () => {
+    const { registerPhoneNumber } = await import("../lib/whatsapp.js");
     const res = await app.inject({
       method: "POST",
-      url: "/v1/whatsapp-account/local-storage",
-      payload: { region: "IN", pin: "123456" },
+      url: "/v1/whatsapp-account/register-phone",
+      payload: { phoneNumber: "+919000000001", pinCode: "123456", region: "SG" },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json<{ data: { status: string; region: string } }>().data).toEqual({
-      status: "IN_COUNTRY_STORAGE_ENABLED",
-      region: "IN",
-    });
+    expect(registerPhoneNumber).toHaveBeenCalledWith("org-1", "+919000000001", "123456");
   });
 
   it("POST /v1/whatsapp-account/marketing-messages/onboard returns onboarding status", async () => {

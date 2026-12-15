@@ -20,7 +20,6 @@ import {
   uploadResumableMedia,
   syncAllMetaData,
   uploadProfilePicture,
-  getLocalStorageConfig,
   configureLocalStorage,
   resolveDefaultDataLocalizationRegion,
   requestMarketingMessagesOnboarding,
@@ -188,7 +187,7 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
     return reply.send({ data });
   });
 
-  fastify.post<{ Body: { phoneNumber: string; pinCode: string; region?: string } }>(
+  fastify.post<{ Body: { phoneNumber: string; pinCode: string } }>(
     "/whatsapp-account/register-phone",
     async (request, reply) => {
       const { organizationId } = request.auth;
@@ -196,39 +195,8 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
         organizationId,
         request.body.phoneNumber,
         request.body.pinCode,
-        request.body.region,
       );
       return reply.send({ data });
-    }
-  );
-
-  fastify.get("/whatsapp-account/local-storage", async (request, reply) => {
-    const { organizationId } = request.auth;
-    try {
-      const data = await getLocalStorageConfig(organizationId);
-      return reply.send({ data });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not read local storage configuration";
-      return reply.status(400).send({ error: { code: "LOCAL_STORAGE_FETCH_FAILED", message: msg } });
-    }
-  });
-
-  fastify.post<{ Body: { region?: string; pin?: string; enable?: boolean } }>(
-    "/whatsapp-account/local-storage",
-    async (request, reply) => {
-      const { organizationId } = request.auth;
-      try {
-        const data = await configureLocalStorage(organizationId, {
-          region: request.body?.region,
-          pin: request.body?.pin,
-          enable: request.body?.enable,
-        });
-        return reply.send({ data });
-      } catch (err) {
-        const code = (err as { code?: string }).code ?? "LOCAL_STORAGE_UPDATE_FAILED";
-        const msg = err instanceof Error ? err.message : "Could not update local storage configuration";
-        return reply.status(400).send({ error: { code, message: msg } });
-      }
     }
   );
 
@@ -734,27 +702,54 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
     let registeredWithRegion: string | null = null;
     if (phoneNumberId && !isSMB) {
       try {
-        const phoneInfoRes = await fetch(`${WA_GRAPH}/${phoneNumberId}?fields=platform_type,is_on_biz_app&access_token=${accessToken}`);
-        const phoneInfo = await phoneInfoRes.json() as { platform_type?: string; is_on_biz_app?: boolean };
+        const phoneInfoRes = await fetch(`${WA_GRAPH}/${phoneNumberId}?fields=status,platform_type,is_on_biz_app&access_token=${accessToken}`);
+        const phoneInfo = await phoneInfoRes.json() as { status?: string; platform_type?: string; is_on_biz_app?: boolean };
         fastify.log.info({ status: phoneInfoRes.status, phoneInfo }, "[WA-CONNECT] 13b. phone platform check");
-        const needsRegistration = forceRegister || phoneInfo.platform_type !== "CLOUD_API" || phoneInfo.is_on_biz_app === true;
+        const needsRegistration =
+          forceRegister ||
+          phoneInfo.status === "DISCONNECTED" ||
+          phoneInfo.status === "PENDING" ||
+          phoneInfo.platform_type !== "CLOUD_API" ||
+          phoneInfo.is_on_biz_app === true;
         if (needsRegistration) {
           const region = resolveDefaultDataLocalizationRegion();
           fastify.log.info({ phoneNumberId, platform_type: phoneInfo.platform_type, region }, "[WA-CONNECT] 13c. registering phone number");
+          let settingsOk = true;
+          if (region) {
+            const setRes = await fetch(`${WA_GRAPH}/${phoneNumberId}/settings`, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+              body: JSON.stringify({
+                storage_configuration: { status: "IN_COUNTRY_STORAGE_ENABLED", data_localization_region: region },
+              }),
+            });
+            settingsOk = setRes.ok;
+            fastify.log.info({ status: setRes.status, body: await setRes.text() }, "[WA-CONNECT] 13c2. storage settings response");
+          }
           const regRes = await fetch(`${WA_GRAPH}/${phoneNumberId}/register`, {
             method: "POST",
             headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
             body: JSON.stringify({
               messaging_product: "whatsapp",
               pin: "123456",
-              ...(region ? { data_localization_region: region } : {}),
             }),
           });
           const regBody = await regRes.text();
-          if (regRes.ok && region) registeredWithRegion = region;
+          if (regRes.ok && region && settingsOk) registeredWithRegion = region;
           fastify.log.info({ status: regRes.status, body: regBody }, "[WA-CONNECT] 13d. phone registration response");
         } else {
           fastify.log.info("[WA-CONNECT] 13c. phone already on Cloud API — registration skipped");
+          // If this org already has a stored 6-digit PIN (e.g. reconnect), ensure India (IN) local storage is applied best-effort.
+          const pinSetting = typeof fastify.prisma.vendorSetting?.findFirst === "function"
+            ? await fastify.prisma.vendorSetting.findFirst({
+                where: { organizationId, key: "wa_register_pin" },
+                select: { value: true },
+              })
+            : null;
+          if (pinSetting?.value && /^\d{6}$/.test(pinSetting.value.trim()) && phoneInfo.is_on_biz_app !== true) {
+            await configureLocalStorage(organizationId, { region: resolveDefaultDataLocalizationRegion(), pin: pinSetting.value.trim(), enable: true })
+              .catch((err) => fastify.log.warn({ err: err instanceof Error ? err.message : String(err) }, "[WA-CONNECT] 13c. best-effort IN local storage update failed (non-fatal)"));
+          }
         }
       } catch (e) {
         fastify.log.warn({ e }, "[WA-CONNECT] 13b. phone registration check failed (non-fatal)");

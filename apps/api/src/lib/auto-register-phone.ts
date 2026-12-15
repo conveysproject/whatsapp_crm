@@ -31,7 +31,6 @@ export const ELIGIBILITY_KEYS = [
   "wa_register_blocked",
   "wa_register_attempts",
   "wa_register_next_at",
-  "data_localization_region",
 ] as const;
 
 export const RESET_KEYS = [
@@ -117,7 +116,9 @@ function describe(r: MetaReply): string {
 }
 
 type PhoneInfo = { status?: string; platform_type?: string; is_on_biz_app?: boolean; code_verification_status?: string };
-const isRegistered = (i: PhoneInfo): boolean => i.platform_type === "CLOUD_API" || i.status === "CONNECTED";
+const isRegistered = (i: PhoneInfo): boolean =>
+  i.status === "CONNECTED" ||
+  (i.status !== "DISCONNECTED" && i.status !== "PENDING" && i.platform_type === "CLOUD_API");
 
 export async function processOrg(deps: Deps, orgId: string): Promise<ProcessResult> {
   if (!(await deps.acquireLock(orgId))) return { outcome: "locked", nextDelayMs: null };
@@ -197,15 +198,29 @@ async function run(deps: Deps, orgId: string): Promise<ProcessResult> {
   const pin = s["wa_register_pin"] || deps.randomPin();
   if (!s["wa_register_pin"]) await deps.setSettings(orgId, { wa_register_pin: pin });
 
-  const rawRegion = s["data_localization_region"]?.trim().toUpperCase() || deps.defaultDataLocalizationRegion?.trim().toUpperCase() || null;
+  // India (IN) local storage is enforced unconditionally for all new registrations.
+  const rawRegion = deps.defaultDataLocalizationRegion === undefined ? "IN" : deps.defaultDataLocalizationRegion?.trim().toUpperCase() || null;
   const region = rawRegion && rawRegion !== "OFF" && rawRegion !== "DISABLED" && rawRegion !== "NONE" ? rawRegion : null;
+
+  // Graph API v21.0+ deprecated data_localization_region on /register; apply storage_configuration via /settings first.
+  if (region) {
+    const setRes = await meta(deps, `${phoneId}/settings`, token, {
+      method: "POST",
+      body: JSON.stringify({
+        storage_configuration: {
+          status: "IN_COUNTRY_STORAGE_ENABLED",
+          data_localization_region: region,
+        },
+      }),
+    });
+    if (setRes.status === null || setRes.status >= 400) return fail(setRes, true);
+  }
 
   const reg = await meta(deps, `${phoneId}/register`, token, {
     method: "POST",
     body: JSON.stringify({
       messaging_product: "whatsapp",
       pin,
-      ...(region ? { data_localization_region: region } : {}),
     }),
   });
   await deps.audit({

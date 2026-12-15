@@ -18,6 +18,7 @@ interface SettingEntry {
  * any settings_access user rewrite their own role's permissions (privilege escalation).
  */
 const PLATFORM_CONTROLLED_PREFIXES = ["plan_feature_", "plan_limit_", "role_permissions_"] as const;
+const PLATFORM_WRITE_BLOCKED_PREFIXES = [...PLATFORM_CONTROLLED_PREFIXES, "data_localization_", "wa_register_"] as const;
 
 /**
  * The only keys a whatsappAdmin may read: what Settings → WhatsApp Account displays
@@ -165,7 +166,7 @@ export const vendorSettingsRouter: FastifyPluginAsync = async (fastify) => {
       ) {
         return reply.status(403).send({ error: { code: "FORBIDDEN", message: "settings_whatsapp permission required to change WhatsApp account settings" } });
       }
-      const blocked = settings.filter((s) => PLATFORM_CONTROLLED_PREFIXES.some((p) => s.key.trim().toLowerCase().startsWith(p)));
+      const blocked = settings.filter((s) => PLATFORM_WRITE_BLOCKED_PREFIXES.some((p) => s.key.trim().toLowerCase().startsWith(p)));
       if (blocked.length > 0) {
         return reply.status(400).send({
           error: { code: "FORBIDDEN_KEY", message: "These settings are managed by the platform and cannot be changed here" },

@@ -20,18 +20,7 @@ export const SUPPORTED_LOCAL_STORAGE_REGIONS = [
   "IN", "AU", "ID", "JP", "SG", "KR", "DE", "CH", "GB", "BR", "BH", "ZA", "AE", "CA",
 ] as const;
 
-export function resolveDefaultDataLocalizationRegion(orgSetting?: string | null): string | null {
-  const pick = (v: string | null | undefined): string | null | undefined => {
-    const t = v?.trim().toUpperCase();
-    if (!t) return undefined;
-    if (t === "OFF" || t === "DISABLED" || t === "NONE") return null;
-    if ((SUPPORTED_LOCAL_STORAGE_REGIONS as readonly string[]).includes(t)) return t;
-    return undefined;
-  };
-  const fromOrg = pick(orgSetting);
-  if (fromOrg !== undefined) return fromOrg;
-  const fromEnv = pick(process.env["WA_DATA_LOCALIZATION_REGION"]);
-  if (fromEnv !== undefined) return fromEnv;
+export function resolveDefaultDataLocalizationRegion(): string {
   return DEFAULT_DATA_LOCALIZATION_REGION;
 }
 
@@ -646,8 +635,7 @@ export async function registerPhoneNumber(
   organizationId: string,
   phoneNumber: string,
   pinCode: string,
-  regionOverride?: string | null,
-): Promise<{ success: boolean; dataLocalizationRegion: string | null }> {
+): Promise<{ success: boolean; dataLocalizationRegion: string }> {
   void phoneNumber;
   await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
@@ -660,9 +648,24 @@ export async function registerPhoneNumber(
   if (!phoneNumberId || !accessToken) {
     throw new Error("WhatsApp phone number ID or access token not configured");
   }
-  const region = regionOverride !== undefined
-    ? regionOverride
-    : resolveDefaultDataLocalizationRegion(map["data_localization_region"]);
+  const region = DEFAULT_DATA_LOCALIZATION_REGION;
+  // Graph API v21.0+ deprecated data_localization_region on /register; apply storage_configuration via /settings first.
+  const setRes = await fetch(`${WA_BASE}/${phoneNumberId}/settings`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      storage_configuration: {
+        status: "IN_COUNTRY_STORAGE_ENABLED",
+        data_localization_region: region,
+      },
+    }),
+  });
+  if (!setRes.ok) {
+    throw await waError("Setting India local storage failed", setRes, { organizationId });
+  }
   const res = await fetch(`${WA_BASE}/${phoneNumberId}/register`, {
     method: "POST",
     headers: {
@@ -672,7 +675,6 @@ export async function registerPhoneNumber(
     body: JSON.stringify({
       messaging_product: "whatsapp",
       pin: pinCode,
-      ...(region ? { data_localization_region: region } : {}),
     }),
   });
   if (!res.ok) {
@@ -684,20 +686,16 @@ export async function registerPhoneNumber(
       create: { organizationId, key: "wa_register_pin", value: pinCode, dataType: "string" },
       update: { value: pinCode },
     }),
-    ...(region
-      ? [
-          prisma.vendorSetting.upsert({
-            where: { organizationId_key: { organizationId, key: "data_localization_status" } },
-            create: { organizationId, key: "data_localization_status", value: "IN_COUNTRY_STORAGE_ENABLED", dataType: "string" },
-            update: { value: "IN_COUNTRY_STORAGE_ENABLED" },
-          }),
-          prisma.vendorSetting.upsert({
-            where: { organizationId_key: { organizationId, key: "data_localization_region" } },
-            create: { organizationId, key: "data_localization_region", value: region, dataType: "string" },
-            update: { value: region },
-          }),
-        ]
-      : []),
+    prisma.vendorSetting.upsert({
+      where: { organizationId_key: { organizationId, key: "data_localization_status" } },
+      create: { organizationId, key: "data_localization_status", value: "IN_COUNTRY_STORAGE_ENABLED", dataType: "string" },
+      update: { value: "IN_COUNTRY_STORAGE_ENABLED" },
+    }),
+    prisma.vendorSetting.upsert({
+      where: { organizationId_key: { organizationId, key: "data_localization_region" } },
+      create: { organizationId, key: "data_localization_region", value: region, dataType: "string" },
+      update: { value: region },
+    }),
   ]);
   return { success: true, dataLocalizationRegion: region };
 }
@@ -765,7 +763,7 @@ export async function getLocalStorageConfig(organizationId: string): Promise<Loc
 export async function configureLocalStorage(
   organizationId: string,
   opts: { region?: string; pin?: string; enable?: boolean },
-): Promise<{ status: string; region: string | null }> {
+): Promise<{ status: string; region: string | null; alreadyEnabled?: boolean }> {
   await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
@@ -786,13 +784,45 @@ export async function configureLocalStorage(
     throw new Error(`Unsupported data localization region: ${opts.region}`);
   }
 
-  const phoneRes = await fetch(`${WA_BASE}/${phoneNumberId}?fields=status,platform_type,is_on_biz_app`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const [phoneRes, settingsRes] = await Promise.all([
+    fetch(`${WA_BASE}/${phoneNumberId}?fields=status,platform_type,is_on_biz_app`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+    fetch(`${WA_BASE}/${phoneNumberId}/settings`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }),
+  ]);
   const phoneInfo = phoneRes.ok
     ? ((await phoneRes.json()) as { status?: string; platform_type?: string; is_on_biz_app?: boolean })
     : {};
-  const isRegistered = phoneInfo.platform_type === "CLOUD_API" || phoneInfo.status === "CONNECTED";
+  const existingSettings = settingsRes.ok
+    ? ((await settingsRes.json()) as { storage_configuration?: { status?: string; data_localization_region?: string } })
+    : {};
+
+  // Idempotent short-circuit: never deregister an already-compliant number.
+  if (
+    enable &&
+    existingSettings.storage_configuration?.status === "IN_COUNTRY_STORAGE_ENABLED" &&
+    existingSettings.storage_configuration?.data_localization_region === region
+  ) {
+    await Promise.all([
+      prisma.vendorSetting.upsert({
+        where: { organizationId_key: { organizationId, key: "data_localization_status" } },
+        create: { organizationId, key: "data_localization_status", value: "IN_COUNTRY_STORAGE_ENABLED", dataType: "string" },
+        update: { value: "IN_COUNTRY_STORAGE_ENABLED" },
+      }),
+      prisma.vendorSetting.upsert({
+        where: { organizationId_key: { organizationId, key: "data_localization_region" } },
+        create: { organizationId, key: "data_localization_region", value: region ?? "", dataType: "string" },
+        update: { value: region ?? "" },
+      }),
+    ]);
+    return { status: "IN_COUNTRY_STORAGE_ENABLED", region, alreadyEnabled: true };
+  }
+
+  const isRegistered =
+    phoneInfo.status === "CONNECTED" ||
+    (phoneInfo.status !== "DISCONNECTED" && phoneInfo.status !== "PENDING" && phoneInfo.platform_type === "CLOUD_API");
   if (phoneInfo.is_on_biz_app === true) {
     const err = new Error(
       "Meta does not support Cloud API Local Storage while WhatsApp Business App Coexistence is active. Disconnect Business Platform in the WhatsApp Business app (switch to standalone Cloud API) before enabling India (IN) storage.",
@@ -856,7 +886,6 @@ export async function configureLocalStorage(
       body: JSON.stringify({
         messaging_product: "whatsapp",
         pin,
-        ...(region ? { data_localization_region: region } : {}),
       }),
     });
     if (!regRes.ok) {
