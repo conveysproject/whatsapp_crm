@@ -239,12 +239,11 @@ describe("auth signup", () => {
     expect(m.savePending).not.toHaveBeenCalled();
   });
 
-  it("requires business with companyName, industry and revenue; rejects extra properties", async () => {
+  it("requires business with companyName and industry; rejects extra properties", async () => {
     const cases = [
       { ...body, business: undefined },
       { ...body, business: { ...business, companyName: undefined } },
       { ...body, business: { ...business, industry: undefined } },
-      { ...body, business: { ...business, revenue: undefined } },
       { ...body, firstName: "" },
     ];
     for (const payload of cases) {
@@ -266,7 +265,7 @@ describe("auth signup", () => {
     const ok = await app.inject({
       method: "POST",
       url: "/v1/auth/signup",
-      payload: { ...body, business: { companyName: "Acme", industry: "Retail", revenue: "1M" } },
+      payload: { ...body, business: { companyName: "Acme", industry: "Retail" } },
     });
     expect(ok.statusCode).toBe(202);
     await settleSignupWork();

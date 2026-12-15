@@ -6,11 +6,11 @@ import { BUSINESS_SCHEMA, createWorkspace } from "../lib/create-workspace.js";
 
 interface RegisterBody {
   companyName: string;
-  companyWebsite: string;
-  companyLocation: string;
-  industry: string;
-  subCategory: string;
-  revenue: string;
+  companyWebsite?: string;
+  companyLocation?: string;
+  industry?: string;
+  subCategory?: string;
+  revenue?: string;
   email?: string;
   firstName?: string;
   lastName?: string;
@@ -37,7 +37,7 @@ export const registerRouter: FastifyPluginAsync = async (fastify) => {
       schema: {
         body: {
           type: "object",
-          required: ["companyName", "industry", "revenue"],
+          required: ["companyName", "industry"],
           properties: {
             ...BUSINESS_SCHEMA,
             email:           { type: "string" },
@@ -114,21 +114,22 @@ export const registerRouter: FastifyPluginAsync = async (fastify) => {
         }
 
         organizationId = existingUser.organizationId;
+        const clean = (v?: string) => (typeof v === "string" && v.trim() ? v.trim() : null);
         await fastify.prisma.organization.update({
           where: { id: organizationId },
           data: {
-            name: companyName,
-            website: companyWebsite,
-            location: companyLocation,
-            industry,
-            subCategory,
-            revenue,
+            name: companyName.trim(),
+            website: clean(companyWebsite),
+            location: clean(companyLocation),
+            industry: clean(industry),
+            subCategory: clean(subCategory),
+            revenue: clean(revenue),
             settings: {
-              website: companyWebsite,
-              location: companyLocation,
-              industry,
-              subCategory,
-              revenue,
+              website: clean(companyWebsite),
+              location: clean(companyLocation),
+              industry: clean(industry),
+              subCategory: clean(subCategory),
+              revenue: clean(revenue),
             },
           },
         });

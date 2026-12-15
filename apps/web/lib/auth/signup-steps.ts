@@ -69,11 +69,7 @@ export function validateIdentityScreen(
 export function validateBusinessScreen(v: BusinessValues): FieldErrors<BusinessValues> {
   const e: FieldErrors<BusinessValues> = {};
   if (!v.companyName.trim()) e.companyName = "Company name is required";
-  if (!v.companyWebsite.trim()) e.companyWebsite = "Company website is required";
-  if (!v.companyLocation.trim()) e.companyLocation = "Company location is required";
   if (!v.industry) e.industry = "Please select your industry";
-  if (!v.subCategory) e.subCategory = "Please select a category";
-  if (!v.revenue) e.revenue = "Please select annual revenue";
   if (!v.termsAccepted) e.termsAccepted = "You must accept the terms to continue";
   return e;
 }

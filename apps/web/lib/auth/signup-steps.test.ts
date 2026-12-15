@@ -75,18 +75,33 @@ describe("validateIdentityScreen", () => {
 });
 
 describe("validateBusinessScreen", () => {
-  it("accepts a complete form", () => {
+  it("accepts a complete form and allows optional business metadata to be empty", () => {
     expect(validateBusinessScreen(biz)).toEqual({});
+    expect(
+      validateBusinessScreen({
+        companyName: "Acme",
+        companyWebsite: "",
+        companyLocation: "",
+        industry: "Retail",
+        subCategory: "",
+        revenue: "",
+        termsAccepted: true,
+      }),
+    ).toEqual({});
   });
-  it("reports each missing field with the business-details messages", () => {
-    const e = validateBusinessScreen({ companyName: "", companyWebsite: "", companyLocation: "", industry: "", subCategory: "", revenue: "", termsAccepted: false });
+  it("reports missing required fields without blocking on optional website, location, category, or revenue", () => {
+    const e = validateBusinessScreen({
+      companyName: "",
+      companyWebsite: "",
+      companyLocation: "",
+      industry: "",
+      subCategory: "",
+      revenue: "",
+      termsAccepted: false,
+    });
     expect(e).toEqual({
       companyName: "Company name is required",
-      companyWebsite: "Company website is required",
-      companyLocation: "Company location is required",
       industry: "Please select your industry",
-      subCategory: "Please select a category",
-      revenue: "Please select annual revenue",
       termsAccepted: "You must accept the terms to continue",
     });
   });

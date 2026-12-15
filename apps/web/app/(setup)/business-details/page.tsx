@@ -380,7 +380,7 @@ export default function BusinessDetailsPage(): JSX.Element {
 
             <div className="bd2-foot-note">
               Stored securely in India · DPDP Act compliant ·{" "}
-              <Link href="#">Privacy Policy</Link>
+              <Link href="/privacy" target="_blank" rel="noopener">Privacy Policy</Link>
             </div>
           </div>
 

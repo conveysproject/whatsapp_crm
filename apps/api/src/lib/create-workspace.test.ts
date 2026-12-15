@@ -76,6 +76,25 @@ describe("createWorkspace", () => {
     expect(tx.organization.create.mock.calls[0]![0].data).toMatchObject({ phone: "+918779506101" });
     expect(tx.user.create.mock.calls[0]![0].data).toMatchObject({ mobileNumber: "+918779506101" });
   });
+
+  it("allows empty/omitted optional business fields and normalizes them to null", async () => {
+    const tx = makeTx();
+    await createWorkspace(tx as never, {
+      userId: "u1",
+      email: "a@b.c",
+      fullName: "A B",
+      business: { companyName: "  Minimal Co  ", companyWebsite: "", industry: "Retail", revenue: "" },
+    });
+    const orgArg = tx.organization.create.mock.calls[0]![0].data;
+    expect(orgArg).toMatchObject({
+      name: "Minimal Co",
+      website: null,
+      location: null,
+      industry: "Retail",
+      subCategory: null,
+      revenue: null,
+    });
+  });
 });
 
 describe("BUSINESS_SCHEMA", () => {

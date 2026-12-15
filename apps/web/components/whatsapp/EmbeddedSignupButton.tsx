@@ -2,6 +2,13 @@
 
 import { useEffect, useRef, useState, type JSX } from "react";
 import { useAuth } from "@/lib/auth/client";
+import {
+  buildEmbeddedSignupAbortMessage,
+  isMetaOrigin,
+  parseEmbeddedSignupMessage,
+  reportEmbeddedSignupAbort,
+  type EmbeddedSignupSessionData,
+} from "./embedded-signup";
 
 declare global {
   interface Window {
@@ -51,13 +58,7 @@ const API_URL = process.env["NEXT_PUBLIC_API_URL"] ?? "";
 // WA_EMBEDDED_SIGNUP fires when user clicks Finish; FB.login callback fires when
 // the popup window closes. In practice postMessage always fires first, but we
 // coordinate with outer vars so the API call fires only when both are available.
-interface SessionData {
-  wabaId: string;
-  phoneNumberId: string;
-  businessId: string;
-  pageIds: string[];
-  instagramAccountIds: string[];
-}
+type SessionData = EmbeddedSignupSessionData;
 let sessionDataOuter: SessionData | null = null;
 let codeOuter: string | null = null;
 
@@ -93,6 +94,13 @@ export function EmbeddedSignupButton({
   const esInProgressRef = useRef(false);
   const popupWindowRef = useRef<Window | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+  const abortMetaRef = useRef({ isSMB, flow });
+  abortMetaRef.current = { isSMB, flow };
+  const abortReportedRef = useRef(false);
+  const completedRef = useRef(false);
+  const closeGraceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Always-current API call function — assign on every render so it captures
   // the latest isSMB, flow, onSuccess, onError without stale closures.
@@ -141,47 +149,45 @@ export function EmbeddedSignupButton({
         clearInterval(pollTimerRef.current);
         pollTimerRef.current = null;
       }
+      if (closeGraceTimerRef.current !== null) {
+        clearTimeout(closeGraceTimerRef.current);
+        closeGraceTimerRef.current = null;
+      }
     };
 
     const cb = (event: MessageEvent) => {
-      // Reference pattern: accept any *.facebook.com origin, not just www
-      if (!event.origin.endsWith("facebook.com")) return;
-      const raw = event.data as string;
-      if (typeof raw !== "string" || !raw.startsWith("{")) return;
-      try {
-        const data = JSON.parse(raw) as {
-          type?: string;
-          data?: {
-            waba_id?: string;
-            phone_number_id?: string;
-            business_id?: string;
-            page_ids?: string[];
-            instagram_account_ids?: string[];
-            current_step?: string;
-          };
-        };
-        if (data.type === "WA_EMBEDDED_SIGNUP") {
-          if (data.data?.current_step) {
-            // User closed the popup mid-flow — clear state, stop polling
-            esInProgressRef.current = false;
-            popupWindowRef.current = null;
-            stopPolling();
-          } else {
-            // Flow complete — capture all channel data
-            sessionDataOuter = {
-              wabaId: data.data?.waba_id ?? "",
-              phoneNumberId: data.data?.phone_number_id ?? "",
-              businessId: data.data?.business_id ?? "",
-              pageIds: data.data?.page_ids ?? [],
-              instagramAccountIds: data.data?.instagram_account_ids ?? [],
-            };
-            // If FB.login callback already fired, proceed immediately
-            if (codeOuter) void callApiRef.current?.(codeOuter, sessionDataOuter);
-          }
+      if (!isMetaOrigin(event.origin)) return;
+      const parsed = parseEmbeddedSignupMessage(event.data);
+      if (!parsed) return;
+
+      if (parsed.kind === "cancel" || parsed.kind === "error") {
+        esInProgressRef.current = false;
+        popupWindowRef.current = null;
+        stopPolling();
+        sessionDataOuter = null;
+        codeOuter = null;
+        setLoading(false);
+        const { isSMB: smb, flow: curFlow } = abortMetaRef.current;
+        if (!abortReportedRef.current) {
+          abortReportedRef.current = true;
+          reportEmbeddedSignupAbort({
+            reason: parsed.kind,
+            ...(parsed.kind === "cancel" ? { step: parsed.step } : { errorMessage: parsed.message }),
+            isSMB: smb,
+            flow: curFlow,
+          });
         }
-      } catch {
-        // Non-JSON or non-ES messages from Facebook iframes — ignore
+        onErrorRef.current(
+          parsed.kind === "error"
+            ? buildEmbeddedSignupAbortMessage({ reason: "sdk_error", detail: parsed.message, errorId: parsed.errorId, isSMB: smb })
+            : buildEmbeddedSignupAbortMessage({ reason: "cancel", step: parsed.step, isSMB: smb }),
+        );
+        return;
       }
+
+      completedRef.current = true;
+      sessionDataOuter = parsed.data;
+      if (codeOuter) void callApiRef.current?.(codeOuter, sessionDataOuter);
     };
 
     window.addEventListener("message", cb);
@@ -192,6 +198,9 @@ export function EmbeddedSignupButton({
   }, []); // empty deps — refs and module-level vars never change identity
 
   function handleConnect(): void {
+    onError("");
+    abortReportedRef.current = false;
+    completedRef.current = false;
     setLoading(true);
     // Reset coordination state for this attempt
     sessionDataOuter = null;
@@ -200,12 +209,19 @@ export function EmbeddedSignupButton({
     popupWindowRef.current = null;
 
     if (!window.FB) {
+      esInProgressRef.current = false;
       setLoading(false);
       onError("Facebook SDK is still loading. Please try again in a moment.");
       return;
     }
 
     const configId = isSMB && SMB_CONFIG_ID ? SMB_CONFIG_ID : CONFIG_ID;
+    if (!APP_ID || !configId) {
+      esInProgressRef.current = false;
+      setLoading(false);
+      onError("WhatsApp connection is not configured right now. Request assisted setup below.");
+      return;
+    }
 
     // v4 config — key changes from v3:
     //   version: "v4" (was "v3")
@@ -226,10 +242,12 @@ export function EmbeddedSignupButton({
 
     // Capture the popup window reference. FB.login opens the popup synchronously
     // before invoking any callback, so we intercept window.open briefly.
+    let popupBlocked = false;
     const originalWindowOpen = window.open;
     window.open = function (...args: Parameters<typeof window.open>): Window | null {
       const popup = originalWindowOpen.apply(window, args);
       if (popup) popupWindowRef.current = popup;
+      else popupBlocked = true;
       window.open = originalWindowOpen; // restore immediately
       return popup;
     };
@@ -244,6 +262,11 @@ export function EmbeddedSignupButton({
       }
 
       if (response.authResponse?.code) {
+        completedRef.current = true;
+        if (closeGraceTimerRef.current !== null) {
+          clearTimeout(closeGraceTimerRef.current);
+          closeGraceTimerRef.current = null;
+        }
         codeOuter = response.authResponse.code;
         if (sessionDataOuter) {
           // postMessage already arrived — fire API immediately
@@ -251,13 +274,29 @@ export function EmbeddedSignupButton({
         }
         // else: postMessage handler will call callApiRef when WA_EMBEDDED_SIGNUP arrives
       } else {
-        // User cancelled the dialog
+        // User cancelled or popup was blocked/closed before completion
         sessionDataOuter = null;
         codeOuter = null;
         setLoading(false);
-        onError("Connection was cancelled.");
+        if (!abortReportedRef.current) {
+          abortReportedRef.current = true;
+          const reason = popupBlocked ? "popup_blocked" : "closed";
+          reportEmbeddedSignupAbort({ reason, isSMB, flow });
+          onError(buildEmbeddedSignupAbortMessage({ reason, isSMB }));
+        }
       }
     }, fbLoginParams);
+
+    if (popupBlocked) {
+      esInProgressRef.current = false;
+      setLoading(false);
+      if (!abortReportedRef.current) {
+        abortReportedRef.current = true;
+        reportEmbeddedSignupAbort({ reason: "popup_blocked", isSMB, flow });
+        onError(buildEmbeddedSignupAbortMessage({ reason: "popup_blocked", isSMB }));
+      }
+      return;
+    }
 
     // Poll every 500ms to detect external popup close (user closed without completing)
     if (pollTimerRef.current !== null) {
@@ -275,7 +314,15 @@ export function EmbeddedSignupButton({
         popupWindowRef.current = null;
         clearInterval(pollTimerRef.current!);
         pollTimerRef.current = null;
-        setLoading(false);
+        // Grace delay so FB.login's async callback/FINISH postMessage wins if the popup just completed.
+        closeGraceTimerRef.current = setTimeout(() => {
+          closeGraceTimerRef.current = null;
+          if (completedRef.current || codeOuter || sessionDataOuter || abortReportedRef.current) return;
+          setLoading(false);
+          abortReportedRef.current = true;
+          reportEmbeddedSignupAbort({ reason: "closed", isSMB, flow });
+          onErrorRef.current(buildEmbeddedSignupAbortMessage({ reason: "closed", isSMB }));
+        }, 600);
       }
     }, 500);
   }

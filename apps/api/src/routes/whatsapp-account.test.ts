@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { PrismaClient } from "@prisma/client";
 
+const { mockSendMail } = vi.hoisted(() => ({ mockSendMail: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("../lib/mail.js", () => ({ sendMail: mockSendMail }));
+
 vi.mock("../lib/whatsapp.js", () => ({
   getBusinessProfile: vi.fn().mockResolvedValue({ about: "Test business", address: "Mumbai" }),
   updateBusinessProfile: vi.fn().mockResolvedValue({ success: true }),
@@ -463,6 +466,49 @@ describe("India Local Storage & MM Lite endpoints", () => {
     expect(res.json<{ data: { enabled: boolean; onboardingStatus: string } }>().data).toMatchObject({
       enabled: true,
       onboardingStatus: "ONBOARDED",
+    });
+  });
+});
+
+describe("Onboarding abort telemetry & assisted setup routes", () => {
+  let app: FastifyInstance;
+  beforeEach(async () => { vi.resetModules(); vi.clearAllMocks(); app = await buildApp(); });
+  afterEach(async () => { await app.close(); });
+
+  it("POST /v1/whatsapp-account/connect-abort stores last abort step in vendorSetting", async () => {
+    mockPrisma.vendorSetting.upsert.mockResolvedValue({});
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/whatsapp-account/connect-abort",
+      payload: { reason: "cancel", step: "WHATSAPP_BUSINESS_APP_ONBOARDING_QR_CODE", isSMB: true, flow: "onboarding" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ok: true });
+    expect(mockPrisma.vendorSetting.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId_key: { organizationId: "org-1", key: "last_connect_abort" } },
+      }),
+    );
+  });
+
+  it("POST /v1/whatsapp-account/assisted-setup persists request and emails onboarding alert", async () => {
+    mockPrisma.vendorSetting.upsert.mockResolvedValue({});
+    mockPrisma.vendorSetting.findFirst.mockResolvedValue({ value: "https://cdn.example.com/gst.pdf" });
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/whatsapp-account/assisted-setup",
+      payload: { phone: "+919876543210", note: "Popup closed at QR step", mode: "wa_business_app" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ok: true });
+    expect(mockPrisma.vendorSetting.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId_key: { organizationId: "org-1", key: "assisted_setup_request" } },
+      }),
+    );
+    expect(mockSendMail).toHaveBeenCalledTimes(1);
+    expect(mockSendMail.mock.calls[0]![0]).toMatchObject({
+      subject: expect.stringContaining("[Assisted Setup Request]"),
     });
   });
 });

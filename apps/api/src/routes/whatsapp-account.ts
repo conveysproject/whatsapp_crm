@@ -3,6 +3,7 @@ import { canAccessSub } from "../lib/permissions.js";
 import { uploadToR2 } from "../lib/r2.js";
 import { inspectMetaToken, upgradeAndDescribeToken } from "../lib/meta-token.js";
 import { onWhatsappConnected } from "../lib/register-phone-enqueue.js";
+import { sendMail } from "../lib/mail.js";
 import {
   getBusinessProfile,
   updateBusinessProfile,
@@ -37,6 +38,25 @@ const WA_SUBSCRIBED_FIELDS = [
 ] as const;
 
 const WA_GRAPH = "https://graph.facebook.com/v25.0";
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function sendOnboardingAlert(
+  logger: { warn: (obj: unknown, msg: string) => void },
+  subject: string,
+  rows: Array<[string, string]>,
+): void {
+  const to = process.env["CONTACT_TO_EMAIL"]?.trim() || "info@conveys.in";
+  const html = rows
+    .filter(([, v]) => v.length > 0)
+    .map(([k, v]) => `<p><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</p>`)
+    .join("\n");
+  void sendMail({ to, fromName: "WBMSG Onboarding Alert", subject, html }).catch((err: unknown) => {
+    logger.warn({ err: err instanceof Error ? err.message : String(err) }, "[WA-ONBOARDING] team alert mail failed");
+  });
+}
 
 function getApiPublicUrl(): string {
   const explicit = process.env["API_PUBLIC_URL"];
@@ -349,8 +369,129 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
       update: { value: url },
     });
 
+    fastify.log.info({ organizationId, userId: request.auth.userId, filename: data.filename }, "[WA-UPLOAD] verification document uploaded");
+    const org = typeof fastify.prisma.organization.findUnique === "function"
+      ? await fastify.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true, phone: true } }).catch(() => null)
+      : null;
+    sendOnboardingAlert(fastify.log, `[Onboarding] Verification doc uploaded — ${org?.name ?? organizationId}`, [
+      ["Organization", org?.name ?? organizationId],
+      ["Organization ID", organizationId],
+      ["Phone", org?.phone ?? ""],
+      ["Filename", data.filename],
+      ["Document URL", url],
+    ]);
+
     return reply.send({ data: { url, filename: data.filename, sizeBytes: buf.byteLength } });
   });
+
+  // ── Meta popup abandonment telemetry ──────────────────────────────────────
+  fastify.post<{
+    Body: { reason: string; step?: string; errorMessage?: string; isSMB?: boolean; flow?: string };
+  }>(
+    "/whatsapp-account/connect-abort",
+    {
+      schema: {
+        body: {
+          type: "object",
+          required: ["reason"],
+          properties: {
+            reason: { type: "string", maxLength: 64 },
+            step: { type: "string", maxLength: 128 },
+            errorMessage: { type: "string", maxLength: 500 },
+            isSMB: { type: "boolean" },
+            flow: { type: "string", maxLength: 32 },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.auth;
+      const { reason, step, errorMessage, isSMB, flow } = request.body;
+      const payload = { reason, step: step ?? null, errorMessage: errorMessage ?? null, isSMB: !!isSMB, flow: flow ?? "onboarding", at: new Date().toISOString() };
+      fastify.log.warn({ organizationId, userId, ...payload }, "[WA-CONNECT-ABORT] Meta popup did not complete");
+      await fastify.prisma.vendorSetting.upsert({
+        where: { organizationId_key: { organizationId, key: "last_connect_abort" } },
+        create: { organizationId, key: "last_connect_abort", value: JSON.stringify(payload), dataType: "json" },
+        update: { value: JSON.stringify(payload) },
+      }).catch(() => undefined);
+      return reply.send({ ok: true });
+    }
+  );
+
+  // ── Assisted WhatsApp onboarding request ──────────────────────────────────
+  fastify.post<{
+    Body: { phone?: string; note?: string; mode?: string; lastError?: string };
+  }>(
+    "/whatsapp-account/assisted-setup",
+    {
+      config: {
+        rateLimit: {
+          max: 5,
+          timeWindow: "1 hour",
+          keyGenerator: (req) => `assisted-setup:${req.auth?.organizationId ?? req.ip}`,
+        },
+      },
+      schema: {
+        body: {
+          type: "object",
+          properties: {
+            phone: { type: "string", maxLength: 40 },
+            note: { type: "string", maxLength: 1000 },
+            mode: { type: "string", maxLength: 40 },
+            lastError: { type: "string", maxLength: 500 },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { organizationId, userId } = request.auth;
+      const phone = request.body.phone?.trim() ?? "";
+      const note = request.body.note?.trim() ?? "";
+      const mode = request.body.mode?.trim() ?? "";
+      const lastError = request.body.lastError?.trim() ?? "";
+      const now = new Date().toISOString();
+
+      await fastify.prisma.vendorSetting.upsert({
+        where: { organizationId_key: { organizationId, key: "assisted_setup_request" } },
+        create: {
+          organizationId,
+          key: "assisted_setup_request",
+          value: JSON.stringify({ userId, phone, note, mode, lastError, requestedAt: now }),
+          dataType: "json",
+        },
+        update: { value: JSON.stringify({ userId, phone, note, mode, lastError, requestedAt: now }) },
+      });
+
+      const [org, user, docSetting] = await Promise.all([
+        typeof fastify.prisma.organization.findUnique === "function"
+          ? fastify.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true, phone: true } }).catch(() => null)
+          : null,
+        typeof fastify.prisma.user?.findUnique === "function"
+          ? fastify.prisma.user.findUnique({ where: { id: userId }, select: { email: true, fullName: true, mobileNumber: true } }).catch(() => null)
+          : null,
+        typeof fastify.prisma.vendorSetting.findFirst === "function"
+          ? fastify.prisma.vendorSetting.findFirst({ where: { organizationId, key: "verification_document_url" }, select: { value: true } }).catch(() => null)
+          : null,
+      ]);
+
+      fastify.log.info({ organizationId, userId, mode }, "[WA-ASSISTED-SETUP] customer requested onboarding help");
+      sendOnboardingAlert(fastify.log, `[Assisted Setup Request] ${org?.name ?? organizationId}`, [
+        ["Organization", org?.name ?? organizationId],
+        ["Organization ID", organizationId],
+        ["User", user?.fullName ?? userId],
+        ["User Email", user?.email ?? ""],
+        ["Contact Phone", phone || user?.mobileNumber || org?.phone || ""],
+        ["Mode", mode],
+        ["Last Error", lastError],
+        ["Customer Note", note],
+        ["Verification Document", docSetting?.value ?? ""],
+      ]);
+
+      return reply.send({ ok: true });
+    }
+  );
 
   // GAP-S57: generate QR for an arbitrary URL (e.g. UPI address)
   fastify.get<{ Querystring: { url: string } }>(

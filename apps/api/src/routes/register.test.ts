@@ -156,6 +156,22 @@ describe("POST /register", () => {
       expect(mockPrisma.organization.create).not.toHaveBeenCalled();
     });
 
+    it("accepts minimal business details without optional website, location, subCategory, or revenue", async () => {
+      const app = await buildApp();
+      const res = await app.inject({
+        method: "POST",
+        url: "/register",
+        headers: { authorization: "Bearer t" },
+        payload: { companyName: "Clinic One", industry: "Healthcare", companyWebsite: "", companyLocation: "", subCategory: "", revenue: "" },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(mockPrisma.organization.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ name: "Clinic One", industry: "Healthcare", website: null, revenue: null }),
+        }),
+      );
+    });
+
     it("enforces honeypot and Turnstile verification on /register", async () => {
       const app = await buildApp();
       const hpRes = await app.inject({

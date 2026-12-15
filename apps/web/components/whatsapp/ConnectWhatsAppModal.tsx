@@ -99,7 +99,7 @@ function ChooseStep({ onChoose }: { onChoose: (smb: boolean) => void }): JSX.Ele
           <div className="flex flex-col flex-1 overflow-hidden">
             <div className="overflow-y-auto px-4 py-3 space-y-3" style={{ maxHeight: "320px" }}>
               <InfoRow label="Requirements Before Connecting">
-                <BulletItem>A number registered on WhatsApp Business App <strong>version 2.24.4+</strong></BulletItem>
+                <BulletItem>A number registered on WhatsApp Business App <strong>version 2.24.17+</strong></BulletItem>
                 <BulletItem>GST Certificate or Active Website needed for verification</BulletItem>
               </InfoRow>
               <InfoRow label="Number">
@@ -207,7 +207,40 @@ function VerifyStep({ flow, isSMB, errorMsg, onBack, onSuccess, onError }: Verif
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [uploaded, setUploaded] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpPhone, setHelpPhone] = useState("");
+  const [helpNote, setHelpNote] = useState("");
+  const [helpSending, setHelpSending] = useState(false);
+  const [helpSent, setHelpSent] = useState(false);
+  const [helpError, setHelpError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  async function submitAssistedHelp(): Promise<void> {
+    setHelpSending(true);
+    setHelpError("");
+    try {
+      const res = await fetch("/api/v1/whatsapp-account/assisted-setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone: helpPhone.trim(),
+          note: helpNote.trim(),
+          mode: isSMB ? "wa_business_app" : "new_number",
+          lastError: errorMsg,
+        }),
+      });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+        setHelpError(j?.error?.message ?? "Could not send request. Please try again.");
+        return;
+      }
+      setHelpSent(true);
+    } catch {
+      setHelpError("Network error — please try again.");
+    } finally {
+      setHelpSending(false);
+    }
+  }
 
   function handleFile(e: ChangeEvent<HTMLInputElement>): void {
     const file = e.target.files?.[0];
@@ -253,7 +286,9 @@ function VerifyStep({ flow, isSMB, errorMsg, onBack, onSuccess, onError }: Verif
         <h3 className="font-semibold text-gray-900">Verify Your Business</h3>
         <span className="text-xs font-medium bg-green-100 text-green-700 px-2 py-0.5 rounded-full">Recommended</span>
       </div>
-      <p className="text-sm text-gray-500 -mt-2">Verification helps increase your messaging limits and improves trust.</p>
+      <p className="text-sm text-gray-500 -mt-2">
+        Optional before connecting — after uploading (or skipping), click <strong>Connect with Meta</strong> below to link your number.
+      </p>
 
       {/* Why verify */}
       <div className="border border-gray-200 rounded-lg px-4 py-3 space-y-1">
@@ -323,6 +358,9 @@ function VerifyStep({ flow, isSMB, errorMsg, onBack, onSuccess, onError }: Verif
                   </button>
                 </div>
                 <p className="text-xs text-green-600">Document uploaded successfully</p>
+                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">
+                  Next step required: saving this document does not connect WhatsApp automatically. Click <strong>Connect with Meta</strong> below to finish setup.
+                </p>
               </div>
             ) : gstFile && uploadError ? (
               <div className="border border-red-200 bg-red-50 rounded-lg px-3 py-2.5 space-y-1.5">
@@ -385,9 +423,58 @@ function VerifyStep({ flow, isSMB, errorMsg, onBack, onSuccess, onError }: Verif
       {/* Footer — connect directly without a separate Step 3 */}
       <div className="pt-2 border-t border-gray-100 space-y-2">
         {!alreadyVerified && (
-          <p className="text-xs text-center text-gray-400">Verification is optional — you can connect first and verify later</p>
+          <p className="text-xs text-center text-gray-500">Verification is optional — click <strong>Connect with Meta</strong> now and verify later if needed</p>
         )}
         <EmbeddedSignupButton flow={flow} isSMB={isSMB} onSuccess={onSuccess} onError={onError} />
+
+        <div className="pt-1 text-center">
+          <button
+            type="button"
+            onClick={() => { setHelpOpen((o) => !o); setHelpError(""); }}
+            className="text-xs font-medium text-brand-600 hover:text-brand-700 hover:underline"
+          >
+            {helpOpen ? "Hide assisted setup" : "Having trouble connecting? Request assisted setup"}
+          </button>
+        </div>
+
+        {(helpOpen || helpSent) && (
+          <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 space-y-2.5 text-left">
+            {helpSent ? (
+              <p className="text-xs font-medium text-brand-700">
+                Request received — our onboarding team has been notified and will reach out to help you connect WhatsApp.
+              </p>
+            ) : (
+              <>
+                <p className="text-xs text-gray-600">
+                  Leave your WhatsApp/phone number and any issue you saw in Meta&apos;s window — our team will help finish setup with you.
+                </p>
+                <input
+                  type="tel"
+                  value={helpPhone}
+                  onChange={(e) => setHelpPhone(e.target.value)}
+                  placeholder="Phone / WhatsApp number with country code"
+                  className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
+                <input
+                  type="text"
+                  value={helpNote}
+                  onChange={(e) => setHelpNote(e.target.value)}
+                  placeholder="Optional note (e.g. popup error, existing WA Business number)"
+                  className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
+                {helpError && <p className="text-xs text-red-600">{helpError}</p>}
+                <button
+                  type="button"
+                  disabled={helpSending}
+                  onClick={() => void submitAssistedHelp()}
+                  className="w-full rounded-md bg-brand-600 py-1.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                >
+                  {helpSending ? "Sending request…" : "Request Assisted Setup"}
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -4,12 +4,17 @@ import { seedLeadStatuses } from "./seed-lead-statuses.js";
 
 export type BusinessInput = {
   companyName: string;
-  companyWebsite: string;
-  companyLocation: string;
-  industry: string;
-  subCategory: string;
-  revenue: string;
+  companyWebsite?: string;
+  companyLocation?: string;
+  industry?: string;
+  subCategory?: string;
+  revenue?: string;
 };
+
+function cleanOptional(v?: string): string | null {
+  const t = typeof v === "string" ? v.trim() : "";
+  return t.length > 0 ? t : null;
+}
 
 // JSON-schema properties for the business fields, shared by /register and sign-up.
 export const BUSINESS_SCHEMA = {
@@ -27,7 +32,12 @@ export async function createWorkspace(
   input: { userId: string; email: string; fullName: string; mobileNumber?: string | null; business: BusinessInput },
 ): Promise<{ organizationId: string }> {
   const { userId, email, fullName, mobileNumber, business } = input;
-  const { companyName, companyWebsite, companyLocation, industry, subCategory, revenue } = business;
+  const companyName = business.companyName.trim();
+  const companyWebsite = cleanOptional(business.companyWebsite);
+  const companyLocation = cleanOptional(business.companyLocation);
+  const industry = cleanOptional(business.industry);
+  const subCategory = cleanOptional(business.subCategory);
+  const revenue = cleanOptional(business.revenue);
 
   const org = await tx.organization.create({
     data: {

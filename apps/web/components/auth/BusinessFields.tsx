@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ChangeEvent, type JSX } from "react";
+import { type ChangeEvent, type JSX } from "react";
 import Link from "next/link";
 import type { BusinessValues, FieldErrors } from "@/lib/auth/signup-steps";
 
@@ -105,12 +105,6 @@ export function BusinessFields({
   onChange: (patch: Partial<BusinessValues>) => void;
   showCompanyName?: boolean;
 }): JSX.Element {
-  useEffect(() => {
-    const w = values.companyWebsite;
-    if (w && !w.startsWith("www.") && !w.startsWith("http")) onChange({ companyWebsite: "www." + w });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [values.companyWebsite]);
-
   const subCats = values.industry ? (SUB_CATEGORIES[values.industry] ?? []) : [];
 
   return (
@@ -136,20 +130,21 @@ export function BusinessFields({
 
             <div className="bd2-row bd2-row-2">
               <div className="bd2-field">
-                <label className="bd2-label">Company Website *</label>
+                <label className="bd2-label">Company Website <span className="font-normal text-[#738A7B]">(optional)</span></label>
                 <input
                   type="text"
                   className={`bd2-inp${errors.companyWebsite ? " bd2-inp-err" : ""}`}
-                  placeholder="www.yourcompany.com"
+                  placeholder="https://yourcompany.com"
                   value={values.companyWebsite}
                   onChange={(e: ChangeEvent<HTMLInputElement>) => onChange({ companyWebsite: e.target.value })}
+                  onBlur={(e) => onChange({ companyWebsite: e.target.value.trim() })}
                 />
                 {errors.companyWebsite && <div className="bd2-err">{errors.companyWebsite}</div>}
               </div>
             </div>
 
             <div className="bd2-field">
-              <label className="bd2-label">Company Location *</label>
+              <label className="bd2-label">Company Location <span className="font-normal text-[#738A7B]">(optional)</span></label>
               <input
                 type="text"
                 className={`bd2-inp${errors.companyLocation ? " bd2-inp-err" : ""}`}
@@ -175,14 +170,14 @@ export function BusinessFields({
                 {errors.industry && <div className="bd2-err">{errors.industry}</div>}
               </div>
               <div className="bd2-field">
-                <label className="bd2-label">Category *</label>
+                <label className="bd2-label">Category <span className="font-normal text-[#738A7B]">(optional)</span></label>
                 <select
                   className={`bd2-sel${errors.subCategory ? " bd2-inp-err" : ""}`}
                   value={values.subCategory}
                   onChange={(e: ChangeEvent<HTMLSelectElement>) => onChange({ subCategory: e.target.value })}
                   disabled={!values.industry}
                 >
-                  <option value="" disabled>Select category</option>
+                  <option value="">Select category (optional)</option>
                   {subCats.map(sc => <option key={sc} value={sc}>{sc}</option>)}
                 </select>
                 {errors.subCategory && <div className="bd2-err">{errors.subCategory}</div>}
@@ -190,13 +185,13 @@ export function BusinessFields({
             </div>
 
             <div className="bd2-field">
-              <label className="bd2-label">Annual Revenue *</label>
+              <label className="bd2-label">Annual Revenue <span className="font-normal text-[#738A7B]">(optional)</span></label>
               <select
                 className={`bd2-sel${errors.revenue ? " bd2-inp-err" : ""}`}
                 value={values.revenue}
                 onChange={(e: ChangeEvent<HTMLSelectElement>) => onChange({ revenue: e.target.value })}
               >
-                <option value="" disabled>Select annual revenue</option>
+                <option value="">Select annual revenue (optional)</option>
                 {REVENUE_BANDS.map(r => <option key={r} value={r}>{r}</option>)}
               </select>
               {errors.revenue && <div className="bd2-err">{errors.revenue}</div>}
@@ -213,9 +208,9 @@ export function BusinessFields({
               />
               <span className="bd2-check-label">
                 By creating an account you agree to our{" "}
-                <Link href="#" target="_blank" rel="noopener">Terms of Service</Link>{" "}
+                <Link href="/terms" target="_blank" rel="noopener">Terms of Service</Link>{" "}
                 and{" "}
-                <Link href="#" target="_blank" rel="noopener">Privacy Policy</Link>
+                <Link href="/privacy" target="_blank" rel="noopener">Privacy Policy</Link>
               </span>
             </label>
             {errors.termsAccepted && <div className="bd2-err">{errors.termsAccepted}</div>}

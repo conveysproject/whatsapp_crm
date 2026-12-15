@@ -123,7 +123,7 @@ export const signupRoutes: FastifyPluginAsync = async (fastify) => {
             phoneVerificationToken: { type: "string", minLength: 32, maxLength: 128 },
             business: {
               type: "object",
-              required: ["companyName", "industry", "revenue"],
+              required: ["companyName", "industry"],
               properties: { ...BUSINESS_SCHEMA },
               additionalProperties: false,
             },
