@@ -15,6 +15,7 @@ import { dispatchFlowTrigger, cancelNoReplyJobs } from "../lib/trigger-dispatche
 import { runFlow } from "../lib/flow-runner.js";
 import type { FlowDefinition, FlowSession } from "../lib/flow-runner.js";
 import { applyAssignmentRules } from "../lib/assignment-engine.js";
+import { ensureInboundContact } from "../lib/inbound-contact.js";
 import { runAutomationTrigger } from "../lib/automation-trigger.js";
 import { runIntentMatching } from "../lib/intent-matcher.js";
 import { pushToUser } from "../lib/push.js";
@@ -106,20 +107,11 @@ export const inboundWorker = new Worker<InboundMessageJob>(
 
     const messageDate = new Date(timestamp * 1000);
 
-    // Ensure a contact record always exists for this phone number so that
-    // flow actions (add_label, update_stage, opt_out, etc.) can find it.
-    const contactExisted = await prisma.contact.findUnique({
-      where: { organizationId_phoneNumber: { organizationId, phoneNumber: whatsappContactPhone } },
-      select: { id: true },
-    });
-    const contact = await prisma.contact.upsert({
-      where: { organizationId_phoneNumber: { organizationId, phoneNumber: whatsappContactPhone } },
-      create: { organizationId, phoneNumber: whatsappContactPhone },
-      update: {},
-      select: { id: true, firstName: true, lastName: true, phoneNumber: true },
-    });
-    // Account-owner auto-assignment for newly created WA-DM contacts (best-effort).
-    if (!contactExisted) {
+    // Ensure an active contact record always exists for this phone number so that
+    // deleted contacts who message back reappear in Contacts/Inbox and flow actions find them.
+    const { contact, isNewOrRestored } = await ensureInboundContact(prisma, organizationId, whatsappContactPhone);
+    // Account-owner auto-assignment for newly created or restored WA-DM contacts (best-effort).
+    if (isNewOrRestored) {
       await applyAssignmentRules(prisma, organizationId, contact.id, "contact_created")
         .catch((err: unknown) => console.error(`[assignment] contact_created failed: ${(err as Error).message}`));
     }
