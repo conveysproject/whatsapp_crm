@@ -18,7 +18,7 @@ interface SettingEntry {
  * any settings_access user rewrite their own role's permissions (privilege escalation).
  */
 const PLATFORM_CONTROLLED_PREFIXES = ["plan_feature_", "plan_limit_", "role_permissions_"] as const;
-const PLATFORM_WRITE_BLOCKED_PREFIXES = [...PLATFORM_CONTROLLED_PREFIXES, "data_localization_", "wa_register_"] as const;
+const PLATFORM_WRITE_BLOCKED_PREFIXES = [...PLATFORM_CONTROLLED_PREFIXES, "data_localization_", "wa_register_", "wa_two_step_"] as const;
 
 /**
  * The only keys a whatsappAdmin may read: what Settings → WhatsApp Account displays
@@ -28,7 +28,7 @@ const WABA_SETTING_KEYS: ReadonlySet<string> = new Set([
   "whatsapp_business_account_id", "current_phone_number_number", "current_phone_number_id",
   "facebook_app_id", "facebook_page_id", "instagram_account_id", "meta_business_id", "webhook_verified_at",
   "phone_info_messaging_limit_tier", "phone_info_status", "phone_info_quality_rating", "phone_info_is_on_biz_app",
-  "phone_info_is_pin_enabled", "phone_info_last_onboarded_time", "phone_info_synced_at",
+  "phone_info_is_pin_enabled", "wa_two_step_pin_set", "phone_info_last_onboarded_time", "phone_info_synced_at",
   "waba_business_verification_status", "waba_account_review_status",
   "business_profile_about", "business_profile_address", "business_profile_email", "business_profile_description",
   "business_profile_picture_url", "business_profile_vertical", "business_profile_websites", "business_profile_synced_at",
@@ -49,7 +49,7 @@ const WABA_OWNED_KEYS: ReadonlySet<string> = new Set([
   ...WABA_SETTING_KEYS, ...SECRET_KEYS,
   "whatsapp_access_token_expired", "whatsapp_phone_numbers_data", "facebook_page_ids", "instagram_account_ids",
   "marketing_messages_onboarding_status", "template_analytics_status", "verification_document_url",
-  "data_localization_status", "data_localization_region",
+  "data_localization_status", "data_localization_region", "wa_two_step_pin_set",
 ]);
 const WABA_OWNED_PREFIXES = ["wa_register_"] as const;
 

@@ -12,6 +12,8 @@ import {
   sendMarketingTemplateMessage,
   resolveDefaultDataLocalizationRegion,
   configureLocalStorage,
+  setTwoStepVerification,
+  syncAllMetaData,
   WaApiError,
 } from "./whatsapp.js";
 
@@ -220,5 +222,73 @@ describe("Marketing Messages onboarding error clarity", () => {
       if (prev === undefined) delete process.env["META_PARTNER_ACCESS_TOKEN"];
       else process.env["META_PARTNER_ACCESS_TOKEN"] = prev;
     }
+  });
+});
+
+describe("Two-Step Verification PIN", () => {
+  it("posts { pin } to /{phoneNumberId} (Cloud API endpoint) and saves wa_two_step_pin_set", async () => {
+    mockPrisma.vendorSetting.findMany.mockResolvedValue([
+      { key: "current_phone_number_id", value: "pn-1" },
+      { key: "whatsapp_access_token", value: "tok" },
+    ]);
+    mockPrisma.vendorSetting.upsert.mockResolvedValue({});
+
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ success: true }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ is_pin_enabled: false }) });
+    vi.stubGlobal("fetch", fetchFn);
+
+    const res = await setTwoStepVerification("org-1", "123456");
+    expect(res).toEqual({ success: true, isPinEnabled: false });
+    expect(fetchFn.mock.calls[0]![0]).toMatch(/\/v25\.0\/pn-1$/);
+    expect(JSON.parse((fetchFn.mock.calls[0]![1] as { body: string }).body)).toEqual({ pin: "123456" });
+    expect(mockPrisma.vendorSetting.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { organizationId_key: { organizationId: "org-1", key: "wa_two_step_pin_set" } } }),
+    );
+  });
+
+  it("rejects non-6-digit PINs before calling Meta", async () => {
+    const fetchFn = vi.fn();
+    vi.stubGlobal("fetch", fetchFn);
+    await expect(setTwoStepVerification("org-1", "123")).rejects.toThrow("6-digit");
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it("syncAllMetaData auto-enables 2-Step PIN on connected non-SMB numbers when is_pin_enabled=false and no PIN is stored", async () => {
+    mockPrisma.vendorSetting.findMany.mockResolvedValue([
+      { key: "current_phone_number_id", value: "pn-1" },
+      { key: "whatsapp_business_account_id", value: "waba-1" },
+      { key: "whatsapp_access_token", value: "tok" },
+    ]);
+    mockPrisma.vendorSetting.upsert.mockResolvedValue({});
+
+    const fetchFn = vi.fn(async (url: string, init?: { method?: string }) => {
+      const u = String(url);
+      if (init?.method === "POST" && u.endsWith("/pn-1")) {
+        return { ok: true, status: 200, json: async () => ({ success: true }) };
+      }
+      if (u.includes("is_pin_enabled")) {
+        return { ok: true, status: 200, json: async () => ({ status: "CONNECTED", is_on_biz_app: false, is_pin_enabled: false }) };
+      }
+      if (u.includes("whatsapp_business_profile")) return { ok: true, status: 200, json: async () => ({ data: [] }) };
+      if (u.includes("health_status")) return { ok: true, status: 200, json: async () => ({}) };
+      if (u.includes("verified_name")) return { ok: true, status: 200, json: async () => ({}) };
+      if (u.includes("marketing_messages_onboarding_status")) return { ok: true, status: 200, json: async () => ({}) };
+      if (u.endsWith("/settings")) return { ok: true, status: 200, json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+    vi.stubGlobal("fetch", fetchFn);
+
+    await syncAllMetaData("org-1");
+    const postPinCall = fetchFn.mock.calls.find(([u, init]) => String(u).endsWith("/pn-1") && (init as { method?: string } | undefined)?.method === "POST");
+    expect(postPinCall).toBeDefined();
+    expect(JSON.parse((postPinCall![1] as { body: string }).body)).toEqual({ pin: "123456" });
+    expect(mockPrisma.vendorSetting.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId_key: { organizationId: "org-1", key: "wa_two_step_pin_set" } },
+        create: expect.objectContaining({ value: "true" }),
+      }),
+    );
   });
 });

@@ -99,7 +99,7 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
           messagingLimitTier: map["phone_info_messaging_limit_tier"] ?? null,
           status: map["phone_info_status"] ?? null,
           isOnBizApp: map["phone_info_is_on_biz_app"] === "true",
-          isPinEnabled: map["phone_info_is_pin_enabled"] === "true",
+          isPinEnabled: map["phone_info_is_pin_enabled"] === "true" || map["wa_two_step_pin_set"] === "true",
           lastOnboardedTime: map["phone_info_last_onboarded_time"] ?? null,
           syncedAt: map["phone_info_synced_at"] ?? null,
         },
@@ -211,12 +211,17 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
     }
   });
 
-  fastify.put<{ Body: { pinCode: string } }>(
+  fastify.put<{ Body: { pinCode?: string } }>(
     "/whatsapp-account/two-step-verification",
     async (request, reply) => {
       const { organizationId } = request.auth;
-      const data = await setTwoStepVerification(organizationId, request.body.pinCode);
-      return reply.send({ data });
+      try {
+        const data = await setTwoStepVerification(organizationId, request.body?.pinCode ?? "");
+        return reply.send({ data });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Two-step verification failed";
+        return reply.status(400).send({ error: { code: "TWO_STEP_PIN_FAILED", message: msg } });
+      }
     }
   );
 
@@ -698,12 +703,13 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
     }
     fastify.log.info({ phoneNumberId, displayPhoneNumber }, "[WA-CONNECT] 13. resolved phone number");
 
-    // Step 4b: register phone number if not already on Cloud API (enable India IN local storage by default)
+    // Step 4b: register phone number if not already on Cloud API (enable India IN local storage & 2-Step PIN by default)
     let registeredWithRegion: string | null = null;
+    let twoStepPinConfigured = false;
     if (phoneNumberId && !isSMB) {
       try {
-        const phoneInfoRes = await fetch(`${WA_GRAPH}/${phoneNumberId}?fields=status,platform_type,is_on_biz_app&access_token=${accessToken}`);
-        const phoneInfo = await phoneInfoRes.json() as { status?: string; platform_type?: string; is_on_biz_app?: boolean };
+        const phoneInfoRes = await fetch(`${WA_GRAPH}/${phoneNumberId}?fields=status,platform_type,is_on_biz_app,is_pin_enabled&access_token=${accessToken}`);
+        const phoneInfo = await phoneInfoRes.json() as { status?: string; platform_type?: string; is_on_biz_app?: boolean; is_pin_enabled?: boolean };
         fastify.log.info({ status: phoneInfoRes.status, phoneInfo }, "[WA-CONNECT] 13b. phone platform check");
         const needsRegistration =
           forceRegister ||
@@ -735,19 +741,38 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
             }),
           });
           const regBody = await regRes.text();
-          if (regRes.ok && region && settingsOk) registeredWithRegion = region;
+          if (regRes.ok) {
+            twoStepPinConfigured = true;
+            if (region && settingsOk) registeredWithRegion = region;
+          }
           fastify.log.info({ status: regRes.status, body: regBody }, "[WA-CONNECT] 13d. phone registration response");
         } else {
           fastify.log.info("[WA-CONNECT] 13c. phone already on Cloud API — registration skipped");
-          // If this org already has a stored 6-digit PIN (e.g. reconnect), ensure India (IN) local storage is applied best-effort.
           const pinSetting = typeof fastify.prisma.vendorSetting?.findFirst === "function"
             ? await fastify.prisma.vendorSetting.findFirst({
                 where: { organizationId, key: "wa_register_pin" },
                 select: { value: true },
               })
             : null;
-          if (pinSetting?.value && /^\d{6}$/.test(pinSetting.value.trim()) && phoneInfo.is_on_biz_app !== true) {
-            await configureLocalStorage(organizationId, { region: resolveDefaultDataLocalizationRegion(), pin: pinSetting.value.trim(), enable: true })
+          const storedPin = pinSetting?.value?.trim();
+          const hasStoredPin = Boolean(storedPin && /^\d{6}$/.test(storedPin));
+          if (phoneInfo.is_pin_enabled === true || hasStoredPin) {
+            twoStepPinConfigured = true;
+          } else if (phoneInfo.is_pin_enabled === false && phoneInfo.is_on_biz_app !== true) {
+            // Auto-enable 2-Step PIN via Cloud API when the number has none active yet.
+            const pinRes = await fetch(`${WA_GRAPH}/${phoneNumberId}`, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+              body: JSON.stringify({ pin: "123456" }),
+            }).catch(() => null);
+            if (pinRes?.ok) {
+              twoStepPinConfigured = true;
+              fastify.log.info({ phoneNumberId }, "[WA-CONNECT] 13c. auto-enabled 2-Step PIN");
+            }
+          }
+          // If this org already has a stored 6-digit PIN (e.g. reconnect), ensure India (IN) local storage is applied best-effort.
+          if (hasStoredPin && storedPin && phoneInfo.is_on_biz_app !== true) {
+            await configureLocalStorage(organizationId, { region: resolveDefaultDataLocalizationRegion(), pin: storedPin, enable: true })
               .catch((err) => fastify.log.warn({ err: err instanceof Error ? err.message : String(err) }, "[WA-CONNECT] 13c. best-effort IN local storage update failed (non-fatal)"));
           }
         }
@@ -840,9 +865,14 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
       ...(instagramAccountIds[0] ? [{ key: "instagram_account_id", value: instagramAccountIds[0] }] : []),
       ...(pageIds.length > 1 ? [{ key: "facebook_page_ids", value: JSON.stringify(pageIds) }] : []),
       ...(instagramAccountIds.length > 1 ? [{ key: "instagram_account_ids", value: JSON.stringify(instagramAccountIds) }] : []),
-      ...(registeredWithRegion
+      ...(twoStepPinConfigured
         ? [
             { key: "wa_register_pin", value: "123456" },
+            { key: "wa_two_step_pin_set", value: "true" },
+          ]
+        : []),
+      ...(registeredWithRegion
+        ? [
             { key: "data_localization_status", value: "IN_COUNTRY_STORAGE_ENABLED" },
             { key: "data_localization_region", value: registeredWithRegion },
           ]
@@ -1128,10 +1158,11 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
       "new_display_name", "new_display_name_status",
       // marketing
       "marketing_messages_onboarding_status",
-      // local storage
+      // local storage & 2-step pin
       "data_localization_status",
       "data_localization_region",
       "wa_register_pin",
+      "wa_two_step_pin_set",
       // phone quality
       "phone_info_quality_rating",
       // waba status

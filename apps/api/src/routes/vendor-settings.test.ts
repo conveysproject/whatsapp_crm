@@ -80,6 +80,7 @@ describe("PUT /v1/vendor-settings", () => {
     "data_localization_region",
     "data_localization_status",
     "wa_register_pin",
+    "wa_two_step_pin_set",
   ])("rejects the platform-controlled key %j with 400 and writes nothing", async (key) => {
     const res = await app.inject({
       method: "PUT",

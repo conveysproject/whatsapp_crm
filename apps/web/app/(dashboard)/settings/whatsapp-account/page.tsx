@@ -34,6 +34,7 @@ type VendorSettings = {
     phone_info_quality_rating?: string;
     phone_info_is_on_biz_app?: string;
     phone_info_is_pin_enabled?: string;
+    wa_two_step_pin_set?: string;
     phone_info_last_onboarded_time?: string;
     phone_info_synced_at?: string;
     waba_business_verification_status?: string;
@@ -273,6 +274,21 @@ export default function WhatsAppAccountPage(): JSX.Element {
     mutationFn: () =>
       fetch("/api/v1/whatsapp-account/sync-phone-numbers", { method: "POST" })
         .then((r) => r.json() as Promise<{ data?: Array<{ id: string; displayPhoneNumber: string; verifiedName: string }> }>),
+  });
+
+  const enableTwoStepPin = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/v1/whatsapp-account/two-step-verification", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pinCode: "123456" }),
+      });
+      if (!res.ok) throw new Error("Could not enable 2-Step PIN");
+      return res.json();
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["vendor-settings"] });
+    },
   });
 
   return (
@@ -622,12 +638,22 @@ export default function WhatsAppAccountPage(): JSX.Element {
                 </div>
                 <div className="py-2.5 flex items-center justify-between">
                   <span className="text-sm text-gray-500">2-Step PIN</span>
-                  {s?.phone_info_is_pin_enabled === "true" ? (
+                  {s?.phone_info_is_pin_enabled === "true" || s?.wa_two_step_pin_set === "true" ? (
                     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-green-700">
                       <span className="w-1.5 h-1.5 bg-green-500 rounded-full" /> Enabled
                     </span>
                   ) : s?.phone_info_is_pin_enabled === "false" ? (
-                    <span className="text-xs font-medium text-red-600">Not enabled</span>
+                    <span className="inline-flex items-center gap-2">
+                      <span className="text-xs font-medium text-red-600">Not enabled</span>
+                      <button
+                        type="button"
+                        onClick={() => enableTwoStepPin.mutate()}
+                        disabled={enableTwoStepPin.isPending}
+                        className="text-xs text-blue-600 hover:underline font-medium disabled:opacity-50"
+                      >
+                        {enableTwoStepPin.isPending ? "Enabling…" : "Enable"}
+                      </button>
+                    </span>
                   ) : (
                     <span className="text-xs text-gray-400">—</span>
                   )}

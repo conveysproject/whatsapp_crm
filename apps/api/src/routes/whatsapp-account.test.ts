@@ -464,6 +464,26 @@ describe("India Local Storage removed for tenants & MM Lite endpoints", () => {
       onboardingStatus: "ONBOARDED",
     });
   });
+
+  it("PUT /v1/whatsapp-account/two-step-verification forwards pinCode and handles errors with 400", async () => {
+    const { setTwoStepVerification } = await import("../lib/whatsapp.js");
+    const okRes = await app.inject({
+      method: "PUT",
+      url: "/v1/whatsapp-account/two-step-verification",
+      payload: { pinCode: "123456" },
+    });
+    expect(okRes.statusCode).toBe(200);
+    expect(setTwoStepVerification).toHaveBeenCalledWith("org-1", "123456");
+
+    vi.mocked(setTwoStepVerification).mockRejectedValueOnce(new Error("Two-step verification PIN must be a 6-digit number"));
+    const badRes = await app.inject({
+      method: "PUT",
+      url: "/v1/whatsapp-account/two-step-verification",
+      payload: { pinCode: "12" },
+    });
+    expect(badRes.statusCode).toBe(400);
+    expect(badRes.json<{ error: { code: string } }>().error.code).toBe("TWO_STEP_PIN_FAILED");
+  });
 });
 
 describe("Onboarding abort telemetry & assisted setup routes", () => {

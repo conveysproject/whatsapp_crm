@@ -687,6 +687,11 @@ export async function registerPhoneNumber(
       update: { value: pinCode },
     }),
     prisma.vendorSetting.upsert({
+      where: { organizationId_key: { organizationId, key: "wa_two_step_pin_set" } },
+      create: { organizationId, key: "wa_two_step_pin_set", value: "true", dataType: "string" },
+      update: { value: "true" },
+    }),
+    prisma.vendorSetting.upsert({
       where: { organizationId_key: { organizationId, key: "data_localization_status" } },
       create: { organizationId, key: "data_localization_status", value: "IN_COUNTRY_STORAGE_ENABLED", dataType: "string" },
       update: { value: "IN_COUNTRY_STORAGE_ENABLED" },
@@ -912,6 +917,11 @@ export async function configureLocalStorage(
             create: { organizationId, key: "wa_register_pin", value: pin, dataType: "string" },
             update: { value: pin },
           }),
+          prisma.vendorSetting.upsert({
+            where: { organizationId_key: { organizationId, key: "wa_two_step_pin_set" } },
+            create: { organizationId, key: "wa_two_step_pin_set", value: "true", dataType: "string" },
+            update: { value: "true" },
+          }),
         ]
       : []),
   ]);
@@ -1032,11 +1042,26 @@ export async function syncAllMetaData(organizationId: string): Promise<void> {
 
   if (phoneInfoResult.status === "fulfilled") {
     const d = phoneInfoResult.value;
+    let twoStepConfigured = d.is_pin_enabled === true || /^\d{6}$/.test(map["wa_register_pin"]?.trim() ?? "");
+    // Auto-enable 2-Step PIN on connected Cloud API numbers that have no PIN set yet.
+    if (d.is_pin_enabled === false && d.status === "CONNECTED" && !d.is_on_biz_app && !twoStepConfigured) {
+      const autoPin = "123456";
+      const pinRes = await fetch(`${WA_BASE}/${phoneNumberId}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: autoPin }),
+      }).catch(() => null);
+      if (pinRes?.ok) {
+        twoStepConfigured = true;
+        upserts.push({ key: "wa_register_pin", value: autoPin });
+      }
+    }
     upserts.push(
       { key: "phone_info_messaging_limit_tier", value: d.messaging_limit_tier ?? "" },
       { key: "phone_info_status", value: d.status ?? "" },
       { key: "phone_info_is_on_biz_app", value: String(d.is_on_biz_app ?? false) },
       { key: "phone_info_is_pin_enabled", value: String(d.is_pin_enabled ?? false) },
+      ...(twoStepConfigured ? [{ key: "wa_two_step_pin_set", value: "true" }] : []),
       { key: "phone_info_last_onboarded_time", value: d.last_onboarded_time ?? "" },
       { key: "phone_info_quality_rating", value: d.quality_rating ?? "" },
       { key: "phone_info_synced_at", value: now },
@@ -1388,7 +1413,11 @@ export async function getAppAccessToken(appId: string, appSecret: string): Promi
 export async function setTwoStepVerification(
   organizationId: string,
   pinCode: string
-): Promise<{ success: boolean }> {
+): Promise<{ success: boolean; isPinEnabled: boolean }> {
+  const pin = pinCode.trim();
+  if (!/^\d{6}$/.test(pin)) {
+    throw new Error("Two-step verification PIN must be a 6-digit number");
+  }
   await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
     where: { organizationId },
@@ -1400,19 +1429,41 @@ export async function setTwoStepVerification(
   if (!phoneNumberId || !accessToken) {
     throw new Error("WhatsApp phone number ID or access token not configured");
   }
-  const res = await fetch(`${WA_BASE}/${phoneNumberId}/enable_two_step`, {
+  // Cloud API sets/updates two-step verification PIN via POST /{phone-number-id} with { pin }.
+  const res = await fetch(`${WA_BASE}/${phoneNumberId}`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ pin: pinCode }),
+    body: JSON.stringify({ pin }),
   });
   if (!res.ok) {
-    const err = await res.json() as unknown;
-    throw new Error(`Two-step verification failed: ${JSON.stringify(err)}`);
+    throw await waError("Two-step verification failed", res, { organizationId });
   }
-  return { success: true };
+  const infoRes = await fetch(`${WA_BASE}/${phoneNumberId}?fields=is_pin_enabled`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  }).catch(() => null);
+  const infoBody = infoRes?.ok ? ((await infoRes.json().catch(() => ({}))) as { is_pin_enabled?: boolean }) : {};
+  const isPinEnabled = infoBody.is_pin_enabled ?? false;
+  await Promise.all([
+    prisma.vendorSetting.upsert({
+      where: { organizationId_key: { organizationId, key: "wa_register_pin" } },
+      create: { organizationId, key: "wa_register_pin", value: pin, dataType: "string" },
+      update: { value: pin },
+    }),
+    prisma.vendorSetting.upsert({
+      where: { organizationId_key: { organizationId, key: "wa_two_step_pin_set" } },
+      create: { organizationId, key: "wa_two_step_pin_set", value: "true", dataType: "string" },
+      update: { value: "true" },
+    }),
+    prisma.vendorSetting.upsert({
+      where: { organizationId_key: { organizationId, key: "phone_info_is_pin_enabled" } },
+      create: { organizationId, key: "phone_info_is_pin_enabled", value: String(isPinEnabled), dataType: "string" },
+      update: { value: String(isPinEnabled) },
+    }),
+  ]);
+  return { success: true, isPinEnabled };
 }
 
 // ── Media helpers ─────────────────────────────────────────────────────────────

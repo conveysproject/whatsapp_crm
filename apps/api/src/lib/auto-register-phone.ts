@@ -236,6 +236,7 @@ async function run(deps: Deps, orgId: string): Promise<ProcessResult> {
   if (after.status !== null && after.status < 400 && isRegistered(after.body as PhoneInfo)) {
     await deps.setSettings(orgId, {
       ...done("registered"),
+      wa_two_step_pin_set: "true",
       ...(region ? { data_localization_status: "IN_COUNTRY_STORAGE_ENABLED", data_localization_region: region } : {}),
     });
     return { outcome: "registered", nextDelayMs: null };
