@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import type { TemplateCategory, TemplateStatus } from "@prisma/client";
 import { Prisma } from "@prisma/client";
 import { submitTemplateToMeta, deleteTemplateOnMeta, MetaTemplateError } from "../lib/meta-templates.js";
-import { sendTemplateMessage, getMetaTemplateAnalytics, uploadMediaHandle } from "../lib/whatsapp.js";
+import { sendTemplateMessage, sendMarketingTemplateMessage, getMetaTemplateAnalytics, uploadMediaHandle } from "../lib/whatsapp.js";
 import { buildTemplateComponents, contactBodyVars, extractTemplateFields } from "../lib/template-components.js";
 import type { TemplateId, ContactId } from "@WBMSG/shared";
 import { canAccess, canAccessSub } from "../lib/permissions.js";
@@ -522,9 +522,19 @@ export const templatesRouter: FastifyPluginAsync = async (fastify) => {
         ...(cardVars ? { cards: cardVars } : {}),
       });
 
-      const { messageId } = await sendTemplateMessage(
-        org.phoneNumberId, recipientPhone, template.name, template.language, components, accessToken
-      );
+      const { messageId } = template.category === "marketing" && typeof sendMarketingTemplateMessage === "function"
+        ? await sendMarketingTemplateMessage(
+            org.phoneNumberId,
+            recipientPhone,
+            template.name,
+            template.language,
+            components,
+            accessToken,
+            { productPolicy: "CLOUD_API_FALLBACK" },
+          )
+        : await sendTemplateMessage(
+            org.phoneNumberId, recipientPhone, template.name, template.language, components, accessToken
+          );
 
       // Build a renderable JSON body from the template components + variables
       // Use storedComponents (not template.components) — it has the resolved media URL injected

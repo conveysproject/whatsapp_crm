@@ -19,6 +19,10 @@ import {
   uploadResumableMedia,
   syncAllMetaData,
   uploadProfilePicture,
+  getLocalStorageConfig,
+  configureLocalStorage,
+  resolveDefaultDataLocalizationRegion,
+  requestMarketingMessagesOnboarding,
 } from "../lib/whatsapp.js";
 
 // GAP-S65: 7 WhatsApp webhook event types to subscribe to
@@ -164,14 +168,60 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
     return reply.send({ data });
   });
 
-  fastify.post<{ Body: { phoneNumber: string; pinCode: string } }>(
+  fastify.post<{ Body: { phoneNumber: string; pinCode: string; region?: string } }>(
     "/whatsapp-account/register-phone",
     async (request, reply) => {
       const { organizationId } = request.auth;
-      const data = await registerPhoneNumber(organizationId, request.body.phoneNumber, request.body.pinCode);
+      const data = await registerPhoneNumber(
+        organizationId,
+        request.body.phoneNumber,
+        request.body.pinCode,
+        request.body.region,
+      );
       return reply.send({ data });
     }
   );
+
+  fastify.get("/whatsapp-account/local-storage", async (request, reply) => {
+    const { organizationId } = request.auth;
+    try {
+      const data = await getLocalStorageConfig(organizationId);
+      return reply.send({ data });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not read local storage configuration";
+      return reply.status(400).send({ error: { code: "LOCAL_STORAGE_FETCH_FAILED", message: msg } });
+    }
+  });
+
+  fastify.post<{ Body: { region?: string; pin?: string; enable?: boolean } }>(
+    "/whatsapp-account/local-storage",
+    async (request, reply) => {
+      const { organizationId } = request.auth;
+      try {
+        const data = await configureLocalStorage(organizationId, {
+          region: request.body?.region,
+          pin: request.body?.pin,
+          enable: request.body?.enable,
+        });
+        return reply.send({ data });
+      } catch (err) {
+        const code = (err as { code?: string }).code ?? "LOCAL_STORAGE_UPDATE_FAILED";
+        const msg = err instanceof Error ? err.message : "Could not update local storage configuration";
+        return reply.status(400).send({ error: { code, message: msg } });
+      }
+    }
+  );
+
+  fastify.post("/whatsapp-account/marketing-messages/onboard", async (request, reply) => {
+    const { organizationId } = request.auth;
+    try {
+      const data = await requestMarketingMessagesOnboarding(organizationId);
+      return reply.send({ data });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Marketing Messages onboarding failed";
+      return reply.status(400).send({ error: { code: "MM_ONBOARD_FAILED", message: msg } });
+    }
+  });
 
   fastify.put<{ Body: { pinCode: string } }>(
     "/whatsapp-account/two-step-verification",
@@ -539,7 +589,8 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
     }
     fastify.log.info({ phoneNumberId, displayPhoneNumber }, "[WA-CONNECT] 13. resolved phone number");
 
-    // Step 4b: register phone number if not already on Cloud API
+    // Step 4b: register phone number if not already on Cloud API (enable India IN local storage by default)
+    let registeredWithRegion: string | null = null;
     if (phoneNumberId && !isSMB) {
       try {
         const phoneInfoRes = await fetch(`${WA_GRAPH}/${phoneNumberId}?fields=platform_type,is_on_biz_app&access_token=${accessToken}`);
@@ -547,13 +598,19 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
         fastify.log.info({ status: phoneInfoRes.status, phoneInfo }, "[WA-CONNECT] 13b. phone platform check");
         const needsRegistration = forceRegister || phoneInfo.platform_type !== "CLOUD_API" || phoneInfo.is_on_biz_app === true;
         if (needsRegistration) {
-          fastify.log.info({ phoneNumberId, platform_type: phoneInfo.platform_type }, "[WA-CONNECT] 13c. registering phone number");
+          const region = resolveDefaultDataLocalizationRegion();
+          fastify.log.info({ phoneNumberId, platform_type: phoneInfo.platform_type, region }, "[WA-CONNECT] 13c. registering phone number");
           const regRes = await fetch(`${WA_GRAPH}/${phoneNumberId}/register`, {
             method: "POST",
             headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ messaging_product: "whatsapp", pin: "123456" }),
+            body: JSON.stringify({
+              messaging_product: "whatsapp",
+              pin: "123456",
+              ...(region ? { data_localization_region: region } : {}),
+            }),
           });
           const regBody = await regRes.text();
+          if (regRes.ok && region) registeredWithRegion = region;
           fastify.log.info({ status: regRes.status, body: regBody }, "[WA-CONNECT] 13d. phone registration response");
         } else {
           fastify.log.info("[WA-CONNECT] 13c. phone already on Cloud API — registration skipped");
@@ -647,6 +704,13 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
       ...(instagramAccountIds[0] ? [{ key: "instagram_account_id", value: instagramAccountIds[0] }] : []),
       ...(pageIds.length > 1 ? [{ key: "facebook_page_ids", value: JSON.stringify(pageIds) }] : []),
       ...(instagramAccountIds.length > 1 ? [{ key: "instagram_account_ids", value: JSON.stringify(instagramAccountIds) }] : []),
+      ...(registeredWithRegion
+        ? [
+            { key: "wa_register_pin", value: "123456" },
+            { key: "data_localization_status", value: "IN_COUNTRY_STORAGE_ENABLED" },
+            { key: "data_localization_region", value: registeredWithRegion },
+          ]
+        : []),
     ];
     fastify.log.info({
       keys: settingsToSave.map((s) => s.key),
@@ -928,6 +992,10 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
       "new_display_name", "new_display_name_status",
       // marketing
       "marketing_messages_onboarding_status",
+      // local storage
+      "data_localization_status",
+      "data_localization_region",
+      "wa_register_pin",
       // phone quality
       "phone_info_quality_rating",
       // waba status

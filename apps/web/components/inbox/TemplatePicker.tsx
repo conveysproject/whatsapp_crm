@@ -30,6 +30,7 @@ interface Props {
   conversationId?: string;
   contactId?: string;
   initialSearch?: string;
+  serviceWindowActive?: boolean;
   onSent: () => void;
   onClose: () => void;
 }
@@ -77,7 +78,7 @@ function isCarouselWithImages(components: TemplateComponent[]): boolean {
   });
 }
 
-export function TemplatePicker({ conversationId, contactId, initialSearch = "", onSent, onClose }: Props): JSX.Element {
+export function TemplatePicker({ conversationId, contactId, initialSearch = "", serviceWindowActive, onSent, onClose }: Props): JSX.Element {
   const { getToken } = useAuth();
   const [search, setSearch] = useState(initialSearch);
   const [sending, setSending] = useState<string | null>(null);
@@ -305,6 +306,11 @@ export function TemplatePicker({ conversationId, contactId, initialSearch = "", 
                   </span>
                   <span className="ml-auto text-[10px] text-gray-400">{t.language}</span>
                 </div>
+                {serviceWindowActive === false && t.category.toLowerCase() === "marketing" && (
+                  <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5 mb-1.5">
+                    Outside 24h window — subject to Meta&apos;s per-user marketing limit (code 131049).
+                  </p>
+                )}
 
                 {/* WhatsApp-style preview bubble */}
                 <div className="bg-[#dcf8c6] rounded-xl rounded-tl-none px-3 py-2 text-xs text-gray-800 max-w-sm">

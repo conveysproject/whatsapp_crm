@@ -26,6 +26,7 @@ const mockPrisma = {
   billableMessageEvent: { createMany: vi.fn() },
   billingCountRule: { findMany: vi.fn().mockResolvedValue([]) },
   campaignRecipient: { findFirst: vi.fn().mockResolvedValue(null), update: vi.fn(), updateMany: vi.fn() },
+  contact: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
   inboundMessageDump: { create: vi.fn().mockResolvedValue(undefined) },
 };
 
@@ -348,15 +349,25 @@ describe("POST /v1/webhooks/whatsapp: Meta delivery FAILURES are recorded (dashb
     const arg = mockPrisma.campaignRecipient.updateMany.mock.calls[0]![0] as { where: { id: string; status: { in: string[] } }; data: { status: string } };
     expect(arg.where.id).toBe("r1");
     expect(arg.where.status.in.sort()).toEqual(["accepted", "pending", "sent"]);
-    expect(arg.data).toEqual({ status: "failed" });
+    expect(arg.data).toEqual({ status: "failed", failedAt: expect.any(Date) });
     expect(mockPrisma.campaignRecipient.update).not.toHaveBeenCalled();
   });
 
-  it("stores Meta's formatted failure reason as the campaign recipient's error message when Meta provides one", async () => {
-    mockPrisma.campaignRecipient.findFirst.mockResolvedValue({ id: "r1", status: "sent", contactId: "c1", campaign: { id: "camp1" } });
+  it("stores Meta's formatted failure reason and errorCode as the campaign recipient's error message when Meta provides one", async () => {
+    mockPrisma.campaignRecipient.findFirst.mockResolvedValue({ id: "r1", status: "sent", contactId: "c1", retries: 0, campaign: { id: "camp1", autoRetry131049: true, expiresAt: null } });
     expect((await send("failed", { errors: [{ code: 131049 }] })).statusCode).toBe(200);
-    const arg = mockPrisma.campaignRecipient.updateMany.mock.calls[0]![0] as { data: { status: string; errorMessage?: string } };
-    expect(arg.data).toEqual({ status: "failed", errorMessage: "Meta delivery failed (code 131049)" });
+    const arg = mockPrisma.campaignRecipient.updateMany.mock.calls[0]![0] as { data: { status: string; errorCode?: string; errorMessage?: string; nextRetryAt?: Date } };
+    expect(arg.data).toEqual({
+      status: "failed",
+      failedAt: expect.any(Date),
+      errorCode: "131049",
+      errorMessage: "Meta delivery failed (code 131049)",
+      nextRetryAt: expect.any(Date),
+    });
+    expect(mockPrisma.contact.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: "c1" },
+      data: expect.objectContaining({ marketingCooldownUntil: expect.any(Date), lastMarketingBlockedAt: expect.any(Date) }),
+    }));
   });
 
   it("keeps the existing campaign ratchet for delivered (plain forward update)", async () => {

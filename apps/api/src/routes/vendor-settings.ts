@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { syncPhoneNumbers } from "../lib/whatsapp.js";
+import { syncPhoneNumbers, getMarketingMessagesOnboardingStatus, requestMarketingMessagesOnboarding } from "../lib/whatsapp.js";
 import { prisma } from "../lib/prisma.js";
 import { storeTrainingEmbeddings } from "../lib/ai-rag.js";
 import { canAccess, canAccessSub } from "../lib/permissions.js";
@@ -33,6 +33,7 @@ const WABA_SETTING_KEYS: ReadonlySet<string> = new Set([
   "business_profile_picture_url", "business_profile_vertical", "business_profile_websites", "business_profile_synced_at",
   "meta_health_status", "meta_health_checked_at", "display_name", "display_name_status",
   "new_display_name", "new_display_name_status", "marketing_messages_enabled",
+  "marketing_messages_onboarding_status", "data_localization_status", "data_localization_region",
   "whatsapp_access_token_expired", "whatsapp_token_type", "whatsapp_token_expires_at", "whatsapp_token_error",
 ]);
 
@@ -47,6 +48,7 @@ const WABA_OWNED_KEYS: ReadonlySet<string> = new Set([
   ...WABA_SETTING_KEYS, ...SECRET_KEYS,
   "whatsapp_access_token_expired", "whatsapp_phone_numbers_data", "facebook_page_ids", "instagram_account_ids",
   "marketing_messages_onboarding_status", "template_analytics_status", "verification_document_url",
+  "data_localization_status", "data_localization_region",
 ]);
 const WABA_OWNED_PREFIXES = ["wa_register_"] as const;
 
@@ -198,42 +200,24 @@ export const vendorSettingsRouter: FastifyPluginAsync = async (fastify) => {
     return reply.send({ success: true });
   });
 
-  // ── Enable marketing messages (Meta template analytics opt-in) ───────────
+  // ── Marketing messages onboarding (MM Lite / Marketing Messages API) ───
   fastify.post("/vendor-settings/marketing-messages/enable", async (request, reply) => {
     const { organizationId, role, permissions } = request.auth;
     if (!canAccessSub(role, permissions, "settings_access", "settings_whatsapp")) {
       return reply.status(403).send({ error: { code: "FORBIDDEN", message: "settings_whatsapp permission required" } });
     }
-    const org = await fastify.prisma.organization.findUnique({
-      where: { id: organizationId },
-      select: { phoneNumberId: true, wabaAccessToken: true },
-    });
-    if (!org?.phoneNumberId || !org.wabaAccessToken) {
-      return reply.status(400).send({ error: { code: "WA_NOT_CONNECTED", message: "WhatsApp account not connected" } });
+    try {
+      const result = await requestMarketingMessagesOnboarding(organizationId);
+      await fastify.prisma.vendorSetting.upsert({
+        where: { organizationId_key: { organizationId, key: "marketing_messages_enabled" } },
+        create: { organizationId, key: "marketing_messages_enabled", value: String(result.enabled), dataType: "boolean" },
+        update: { value: String(result.enabled) },
+      });
+      return reply.send({ data: { ...result, routingMode: "CLOUD_API_FALLBACK" } });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Meta API error";
+      return reply.status(400).send({ error: { code: "META_API_ERROR", message: msg } });
     }
-
-    // Call Meta Graph API to opt into marketing message analytics
-    const res = await fetch(
-      `https://graph.facebook.com/v25.0/${org.phoneNumberId}`,
-      {
-        method: "POST",
-        headers: { Authorization: `Bearer ${org.wabaAccessToken}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ messaging_product: "whatsapp", enable_smart_delivery: true }),
-      }
-    );
-    const json = await res.json() as Record<string, unknown>;
-
-    const enabled = res.ok;
-    await fastify.prisma.vendorSetting.upsert({
-      where: { organizationId_key: { organizationId, key: "marketing_messages_enabled" } },
-      create: { organizationId, key: "marketing_messages_enabled", value: String(enabled), dataType: "boolean" },
-      update: { value: String(enabled) },
-    });
-
-    if (!res.ok) {
-      return reply.status(400).send({ error: { code: "META_API_ERROR", message: (json["error"] as Record<string, string>)?.["message"] ?? "Meta API error" } });
-    }
-    return reply.send({ data: { enabled: true } });
   });
 
   // ── Marketing messages onboarding status ─────────────────────────────────
@@ -242,9 +226,26 @@ export const vendorSettingsRouter: FastifyPluginAsync = async (fastify) => {
     if (!canAccessSub(role, permissions, "settings_access", "settings_whatsapp")) {
       return reply.status(403).send({ error: { code: "FORBIDDEN", message: "settings_whatsapp permission required" } });
     }
-    const setting = await fastify.prisma.vendorSetting.findUnique({
-      where: { organizationId_key: { organizationId, key: "marketing_messages_enabled" } },
+    const rows = await fastify.prisma.vendorSetting.findMany({
+      where: {
+        organizationId,
+        key: { in: ["marketing_messages_enabled", "marketing_messages_onboarding_status", "meta_business_id"] },
+      },
+      select: { key: true, value: true },
     });
-    return reply.send({ data: { enabled: setting?.value === "true" } });
+    const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    const onboardingStatus = map["marketing_messages_onboarding_status"] || null;
+    const enabled = onboardingStatus ? onboardingStatus === "ONBOARDED" : map["marketing_messages_enabled"] === "true";
+    return reply.send({
+      data: {
+        enabled,
+        onboardingStatus,
+        metaBusinessId: map["meta_business_id"] || null,
+        routingMode: "CLOUD_API_FALLBACK",
+      },
+    });
   });
+
+  // Helper kept referenced for quick live refresh if UI queries status with ?refresh=1
+  void getMarketingMessagesOnboardingStatus;
 };

@@ -151,6 +151,7 @@ vi.mock("../../lib/whatsapp.js", async (orig) => {
     sendTextMessage: stub,
     sendMediaMessage: stub,
     sendTemplateMessage: stub,
+    sendMarketingTemplateMessage: stub,
     sendInteractiveMessage: stub,
     sendLocationMessage: stub,
   };

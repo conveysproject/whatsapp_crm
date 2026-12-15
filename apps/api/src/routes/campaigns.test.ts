@@ -45,6 +45,15 @@ describe("POST /v1/campaigns", () => {
     expect(res.statusCode).toBe(201);
     expect(res.json<{ data: { status: string } }>().data.status).toBe("draft");
   });
+
+  it("rejects out-of-range ttlSeconds on POST /v1/campaigns", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/campaigns",
+      payload: { name: "Flash", templateId: "t-1", ttlSeconds: 60 },
+    });
+    expect(res.statusCode).toBe(400);
+  });
 });
 
 describe("GET /v1/campaigns", () => {
@@ -136,12 +145,37 @@ describe("POST /v1/campaigns/:id/requeue-failed", () => {
   beforeEach(async () => { vi.resetModules(); vi.clearAllMocks(); app = await buildApp(); });
   afterEach(async () => { await app.close(); });
 
-  it("requeues failed recipients", async () => {
-    mockPrisma.campaign.findFirst.mockResolvedValue({ id: "camp-1", organizationId: "org-1" });
+  it("requeues eligible failed recipients, skips recent 131049 cooldown, and enqueues campaignQueue", async () => {
+    mockPrisma.campaign.findFirst.mockResolvedValue({ id: "camp-1", organizationId: "org-1", status: "completed", segments: [] });
+    mockPrisma.campaignRecipient.count.mockResolvedValue(2);
     mockPrisma.campaignRecipient.updateMany.mockResolvedValue({ count: 3 });
+    mockPrisma.campaign.update.mockResolvedValue({ id: "camp-1", status: "running" });
     const res = await app.inject({ method: "POST", url: "/v1/campaigns/camp-1/requeue-failed" });
     expect(res.statusCode).toBe(200);
-    expect(res.json<{ data: { requeued: number } }>().data.requeued).toBe(3);
+    expect(res.json<{ data: { requeued: number; skippedCooldown131049: number } }>().data).toEqual({
+      requeued: 3,
+      skippedCooldown131049: 2,
+    });
+    const { campaignQueue } = await import("../lib/queue.js");
+    expect(campaignQueue.add).toHaveBeenCalledWith("send-campaign", { campaignId: "camp-1", organizationId: "org-1" }, { delay: 0 });
+  });
+
+  it("force=true requeues all failed recipients including 131049 in cooldown", async () => {
+    mockPrisma.campaign.findFirst.mockResolvedValue({ id: "camp-1", organizationId: "org-1", status: "completed", segments: [{ segmentId: "seg-1" }] });
+    mockPrisma.campaignRecipient.updateMany.mockResolvedValue({ count: 5 });
+    mockPrisma.campaign.update.mockResolvedValue({ id: "camp-1", status: "running" });
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/campaigns/camp-1/requeue-failed",
+      payload: { force: true },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<{ data: { requeued: number; skippedCooldown131049: number } }>().data).toEqual({
+      requeued: 5,
+      skippedCooldown131049: 0,
+    });
+    const { campaignQueue } = await import("../lib/queue.js");
+    expect(campaignQueue.add).toHaveBeenCalledWith("send-campaign", { campaignId: "camp-1", organizationId: "org-1", segmentId: "seg-1" }, { delay: 0 });
   });
 });
 
@@ -240,6 +274,16 @@ describe("POST /v1/campaigns/:id/resume", () => {
     const res = await app.inject({ method: "POST", url: "/v1/campaigns/camp-1/resume" });
     expect(res.statusCode).toBe(200);
     expect(res.json<{ data: { status: string } }>().data.status).toBe("running");
+  });
+
+  it("resumes a paused group/all-contacts campaign even without a segment", async () => {
+    mockPrisma.campaign.findFirst.mockResolvedValue({ id: "camp-1", organizationId: "org-1", status: "paused" });
+    mockPrisma.campaignSegment.findFirst.mockResolvedValue(null);
+    mockPrisma.campaign.update.mockResolvedValue({ id: "camp-1", status: "running" });
+    const res = await app.inject({ method: "POST", url: "/v1/campaigns/camp-1/resume" });
+    expect(res.statusCode).toBe(200);
+    const { campaignQueue } = await import("../lib/queue.js");
+    expect(campaignQueue.add).toHaveBeenCalledWith("send-campaign", { campaignId: "camp-1", organizationId: "org-1" }, { delay: 0 });
   });
 });
 

@@ -16,9 +16,23 @@ interface CampaignBody {
   messageInterval?: number;
   mediaUrl?: string;
   cardMediaUrls?: string[];
+  autoRetry131049?: boolean;
+  respectCooldown?: boolean;
+  ttlSeconds?: number;
   // GAP-S70: accept CSV string OR array; normalize to array
   contactGroup?: string | string[];
   contactLabels?: string | string[];
+}
+
+const MIN_MM_TTL_SECONDS = 43_200; // 12 hours
+const MAX_MM_TTL_SECONDS = 2_592_000; // 30 days
+const COOLDOWN_131049_MS = 24 * 60 * 60 * 1000;
+
+function parseTtlSeconds(raw: unknown): number | null | "invalid" {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== "number" || !Number.isFinite(raw) || !Number.isInteger(raw)) return "invalid";
+  if (raw < MIN_MM_TTL_SECONDS || raw > MAX_MM_TTL_SECONDS) return "invalid";
+  return raw;
 }
 
 // GAP-S15: computed display status and delete eligibility
@@ -101,7 +115,13 @@ export const campaignsRouter: FastifyPluginAsync = async (fastify) => {
         return reply.status(400).send({ error: { code: "INVALID_INPUT", message: "cardMediaUrls must be an array of strings" } });
       }
     }
-    const { name, templateId, textBody, campaignType, scheduledAt, messageInterval } = request.body;
+    const { name, templateId, textBody, campaignType, scheduledAt, messageInterval, autoRetry131049, respectCooldown } = request.body;
+    const ttlSeconds = parseTtlSeconds(request.body.ttlSeconds);
+    if (ttlSeconds === "invalid") {
+      return reply.status(400).send({
+        error: { code: "INVALID_INPUT", message: `ttlSeconds must be an integer between ${MIN_MM_TTL_SECONDS} (12h) and ${MAX_MM_TTL_SECONDS} (30d)` },
+      });
+    }
     // For text campaigns, store the body in templateId field (worker reads it regardless of type)
     const resolvedTemplateId = campaignType === "text" || campaignType === "non_template"
       ? (textBody ?? null)
@@ -117,6 +137,9 @@ export const campaignsRouter: FastifyPluginAsync = async (fastify) => {
         messageInterval: messageInterval ?? null,
         mediaUrl: request.body.mediaUrl ?? null,
         cardMediaUrls: (request.body.cardMediaUrls ?? null) as string[] | undefined,
+        ...(typeof autoRetry131049 === "boolean" ? { autoRetry131049 } : {}),
+        ...(typeof respectCooldown === "boolean" ? { respectCooldown } : {}),
+        ...(ttlSeconds !== null ? { ttlSeconds } : {}),
       },
     });
     // Persist group associations
@@ -147,7 +170,13 @@ export const campaignsRouter: FastifyPluginAsync = async (fastify) => {
       if (campaign.status !== "draft") {
         return reply.status(400).send({ error: { code: "NOT_DRAFT", message: "Only draft campaigns can be edited" } });
       }
-      const { name, templateId, textBody, campaignType, scheduledAt, messageInterval } = request.body;
+      const { name, templateId, textBody, campaignType, scheduledAt, messageInterval, autoRetry131049, respectCooldown } = request.body;
+      const ttlSeconds = request.body.ttlSeconds === null ? null : parseTtlSeconds(request.body.ttlSeconds);
+      if (ttlSeconds === "invalid") {
+        return reply.status(400).send({
+          error: { code: "INVALID_INPUT", message: `ttlSeconds must be an integer between ${MIN_MM_TTL_SECONDS} (12h) and ${MAX_MM_TTL_SECONDS} (30d)` },
+        });
+      }
       const resolvedTemplateId = campaignType === "text" || campaignType === "non_template"
         ? (textBody ?? campaign.templateId)
         : (templateId ?? campaign.templateId);
@@ -161,6 +190,9 @@ export const campaignsRouter: FastifyPluginAsync = async (fastify) => {
           ...(messageInterval !== undefined ? { messageInterval } : {}),
           ...(request.body.mediaUrl !== undefined ? { mediaUrl: request.body.mediaUrl } : {}),
           ...(request.body.cardMediaUrls !== undefined ? { cardMediaUrls: request.body.cardMediaUrls } : {}),
+          ...(typeof autoRetry131049 === "boolean" ? { autoRetry131049 } : {}),
+          ...(typeof respectCooldown === "boolean" ? { respectCooldown } : {}),
+          ...(request.body.ttlSeconds !== undefined ? { ttlSeconds } : {}),
         },
       });
       return reply.send({ data: updated });
@@ -312,18 +344,73 @@ export const campaignsRouter: FastifyPluginAsync = async (fastify) => {
   });
 
   // ── Requeue failed ───────────────────────────────────────────────────────
-  fastify.post<{ Params: { id: string } }>("/campaigns/:id/requeue-failed", async (request, reply) => {
+  fastify.post<{ Params: { id: string }; Body?: { force?: boolean } }>("/campaigns/:id/requeue-failed", async (request, reply) => {
     const { organizationId, role, permissions } = request.auth;
     if (!canAccessSub(role, permissions, "campaigns_access", "campaigns_pause_resume")) {
       return reply.status(403).send({ error: { code: "FORBIDDEN", message: "campaigns_pause_resume permission required" } });
     }
-    const campaign = await fastify.prisma.campaign.findFirst({ where: { id: request.params.id, organizationId } });
-    if (!campaign) return reply.status(404).send({ error: "Not found" });
-    const result = await fastify.prisma.campaignRecipient.updateMany({
-      where: { campaignId: request.params.id, status: "failed" },
-      data: { status: "pending" },
+    const campaign = await fastify.prisma.campaign.findFirst({
+      where: { id: request.params.id, organizationId },
+      include: { segments: { take: 1, select: { segmentId: true } } },
     });
-    return reply.send({ data: { requeued: result.count } });
+    if (!campaign) return reply.status(404).send({ error: "Not found" });
+
+    const force = Boolean(request.body?.force);
+    const cutoff = new Date(Date.now() - COOLDOWN_131049_MS);
+    const cooldownFilter = {
+      OR: [
+        { errorCode: "131049" },
+        { errorCode: null, errorMessage: { contains: "131049" } },
+      ],
+      AND: [
+        {
+          OR: [
+            { failedAt: { gt: cutoff } },
+            { failedAt: null, updatedAt: { gt: cutoff } },
+          ],
+        },
+      ],
+    };
+
+    let skippedCooldown131049 = 0;
+    let requeued = 0;
+    if (force) {
+      const result = await fastify.prisma.campaignRecipient.updateMany({
+        where: { campaignId: request.params.id, status: "failed" },
+        data: { status: "pending", nextRetryAt: null },
+      });
+      requeued = result.count;
+    } else {
+      skippedCooldown131049 = await fastify.prisma.campaignRecipient.count({
+        where: { campaignId: request.params.id, status: "failed", ...cooldownFilter },
+      });
+      const result = await fastify.prisma.campaignRecipient.updateMany({
+        where: {
+          campaignId: request.params.id,
+          status: "failed",
+          NOT: cooldownFilter,
+        },
+        data: { status: "pending", nextRetryAt: null },
+      });
+      requeued = result.count;
+    }
+
+    if (requeued > 0) {
+      if (campaign.status !== "running") {
+        await fastify.prisma.campaign.update({
+          where: { id: campaign.id },
+          data: { status: "running" as CampaignStatus },
+        });
+      }
+      const segmentId = campaign.segments?.[0]?.segmentId;
+      await campaignQueue.add(
+        "send-campaign",
+        { campaignId: campaign.id, organizationId, ...(segmentId ? { segmentId } : {}) },
+        { delay: 0 },
+      );
+    }
+
+    return reply.send({ data: { requeued, skippedCooldown131049 } });
   });
 
   // ── Queue log (pending) ──────────────────────────────────────────────────
@@ -377,7 +464,11 @@ export const campaignsRouter: FastifyPluginAsync = async (fastify) => {
     const { organizationId } = request.auth;
     const campaign = await fastify.prisma.campaign.findFirst({ where: { id: request.params.id, organizationId } });
     if (!campaign) return reply.status(404).send({ error: "Not found" });
-    const [sent, accepted, delivered, played, read, failed, pending, expired] = await Promise.all([
+    const cutoff = new Date(Date.now() - COOLDOWN_131049_MS);
+    const is131049Where = {
+      OR: [{ errorCode: "131049" }, { errorCode: null, errorMessage: { contains: "131049" } }],
+    };
+    const [sent, accepted, delivered, played, read, failed, pending, expired, ecosystemLimited131049, inCooldown131049, scheduledRetries] = await Promise.all([
       fastify.prisma.campaignRecipient.count({ where: { campaignId: request.params.id, status: "sent" } }),
       fastify.prisma.campaignRecipient.count({ where: { campaignId: request.params.id, status: "accepted" } }),
       fastify.prisma.campaignRecipient.count({ where: { campaignId: request.params.id, status: "delivered" } }),
@@ -386,8 +477,31 @@ export const campaignsRouter: FastifyPluginAsync = async (fastify) => {
       fastify.prisma.campaignRecipient.count({ where: { campaignId: request.params.id, status: "failed" } }),
       fastify.prisma.campaignRecipient.count({ where: { campaignId: request.params.id, status: "pending" } }),
       fastify.prisma.campaignRecipient.count({ where: { campaignId: request.params.id, status: "expired" } }),
+      fastify.prisma.campaignRecipient.count({ where: { campaignId: request.params.id, status: "failed", ...is131049Where } }),
+      fastify.prisma.campaignRecipient.count({
+        where: {
+          campaignId: request.params.id,
+          status: "failed",
+          ...is131049Where,
+          OR: [{ failedAt: { gt: cutoff } }, { failedAt: null, updatedAt: { gt: cutoff } }],
+        },
+      }),
+      fastify.prisma.campaignRecipient.count({
+        where: { campaignId: request.params.id, status: "failed", nextRetryAt: { not: null } },
+      }),
     ]);
-    return reply.send({ data: { campaign, stats: { sent, accepted, delivered, played, read, failed, pending, expired } } });
+    return reply.send({
+      data: {
+        campaign,
+        stats: { sent, accepted, delivered, played, read, failed, pending, expired },
+        failureBreakdown: {
+          ecosystemLimited131049,
+          inCooldown131049,
+          eligibleToRequeue: Math.max(0, failed - inCooldown131049),
+          scheduledRetries,
+        },
+      },
+    });
   });
 
   // ── Pause ────────────────────────────────────────────────────────────────
@@ -424,13 +538,11 @@ export const campaignsRouter: FastifyPluginAsync = async (fastify) => {
 
       const firstSegment = await fastify.prisma.campaignSegment.findFirst({ where: { campaignId: campaign.id } });
       const segmentId = request.body?.segmentId ?? firstSegment?.segmentId;
-      if (segmentId) {
-        await campaignQueue.add(
-          "send-campaign",
-          { campaignId: campaign.id, organizationId, segmentId },
-          { delay: 0 }
-        );
-      }
+      await campaignQueue.add(
+        "send-campaign",
+        { campaignId: campaign.id, organizationId, ...(segmentId ? { segmentId } : {}) },
+        { delay: 0 }
+      );
 
       const data = await fastify.prisma.campaign.update({
         where: { id: campaign.id },

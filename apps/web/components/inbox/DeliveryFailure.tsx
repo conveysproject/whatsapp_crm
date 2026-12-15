@@ -1,5 +1,5 @@
 import type { JSX } from "react";
-import { formatDeliveryError, shortDeliveryError, type DeliveryError } from "@/lib/delivery-error";
+import { deliveryErrorHint, formatDeliveryError, shortDeliveryError, type DeliveryError } from "@/lib/delivery-error";
 
 /** Red "!" for a failed outbound message; the tooltip and accessible name carry Meta's reason. */
 export function FailedTick({ deliveryError }: { deliveryError?: DeliveryError | null }): JSX.Element {
@@ -17,9 +17,17 @@ export function NotDeliveredNote({ status, deliveryError }: { status?: string | 
   if (status !== "failed") return null;
   const short = shortDeliveryError(deliveryError);
   if (!short) return null;
+  const hint = deliveryErrorHint(deliveryError);
   return (
-    <p data-testid="not-delivered" className="text-[11px] text-red-600 mt-1 text-right" title={formatDeliveryError(deliveryError)}>
-      Not delivered: {short}
-    </p>
+    <div className="mt-1 text-right">
+      <p data-testid="not-delivered" className="text-[11px] text-red-600" title={formatDeliveryError(deliveryError)}>
+        Not delivered: {short}
+      </p>
+      {hint && (
+        <p data-testid="delivery-hint" className="text-[10px] text-gray-600 mt-0.5 leading-snug">
+          {hint.detail}
+        </p>
+      )}
+    </div>
   );
 }

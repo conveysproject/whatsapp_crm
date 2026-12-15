@@ -13,7 +13,7 @@ const { prisma, enqueueCb, wa, workerCtor, checkAccess, isBlocked } = vi.hoisted
   enqueueCb: vi.fn(),
   workerCtor: vi.fn(),
   wa: {
-    sendTextMessage: vi.fn(), sendMediaMessage: vi.fn(), sendTemplateMessage: vi.fn(), sendInteractiveMessage: vi.fn(), sendLocationMessage: vi.fn(),
+    sendTextMessage: vi.fn(), sendMediaMessage: vi.fn(), sendTemplateMessage: vi.fn(), sendMarketingTemplateMessage: vi.fn(), sendInteractiveMessage: vi.fn(), sendLocationMessage: vi.fn(),
   },
 }));
 vi.mock("bullmq", () => {

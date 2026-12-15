@@ -194,11 +194,23 @@ export const webhooksRouter: FastifyPluginAsync = async (fastify) => {
                 // Log the Meta code and a short wamid suffix only (a full wamid embeds the phone number in base64) (never the recipient phone number or message text).
                 // Meta's reason (code/title/message/details) is logged through redactForLog, which strips digit runs.
                 const deliveryError = normalizeMetaError(su.errors?.[0]);
+                const rawFailureCode = deliveryError?.code ?? (typeof su.errors?.[0]?.code === "number" ? su.errors[0].code : null);
                 const logField = (v: string | null | undefined): string => redactForLog(v ?? "").slice(0, 200);
                 console.log(
                   `[webhook] STATUS failed wamid=...${shortWamid(su.id)} code=${deliveryError?.code ?? "n/a"}` +
                   ` title="${logField(deliveryError?.title)}" message="${logField(deliveryError?.message)}" details="${logField(deliveryError?.details)}"`,
                 );
+                if (rawFailureCode === 131049 && org && su.recipient_id) {
+                  // Meta per-user marketing cap hit: suppress marketing blasts to this contact for 24h.
+                  const cooldownNow = new Date();
+                  const cooldownUntil = new Date(cooldownNow.getTime() + 24 * 60 * 60 * 1000);
+                  await fastify.prisma.contact
+                    ?.updateMany({
+                      where: { organizationId: org.id, phoneNumber: su.recipient_id },
+                      data: { marketingCooldownUntil: cooldownUntil, lastMarketingBlockedAt: cooldownNow },
+                    })
+                    .catch(() => undefined);
+                }
                 if (msg) {
                   const res = await fastify.prisma.message.updateMany({
                     where: { id: msg.id, status: { in: ["sending", "sent"] } },
@@ -250,24 +262,53 @@ export const webhooksRouter: FastifyPluginAsync = async (fastify) => {
                 const recipientStatus = su.status as CampaignRecipientStatus;
                 const recipient = await fastify.prisma.campaignRecipient.findFirst({
                   where: { messageId: su.id },
-                  select: { id: true, status: true, contactId: true, campaign: { select: { id: true } } },
+                  select: {
+                    id: true,
+                    status: true,
+                    contactId: true,
+                    retries: true,
+                    campaign: { select: { id: true, autoRetry131049: true, expiresAt: true } },
+                  },
                 });
                 if (recipient) {
                   const currentRecipientRank = RECIPIENT_RANK[recipient.status] ?? -1;
                   const newRecipientRank = RECIPIENT_RANK[recipientStatus] ?? -1;
                   if (recipientStatus === "failed") {
                     // Same reason as above: "failed" has no rank, so record it explicitly, never over delivered/played/read.
+                    const e = normalizeMetaError(su.errors?.[0]);
+                    const codeNum = e?.code ?? (typeof su.errors?.[0]?.code === "number" ? su.errors[0].code : null);
+                    const errorCode = codeNum !== null ? String(codeNum) : null;
+                    const errorMessage = e
+                      ? (e.code !== null && !e.title && !e.message && !e.details ? `Meta delivery failed (code ${e.code})` : formatMetaError(e))
+                      : (su.errors?.[0]?.code ? `Meta delivery failed (code ${su.errors[0].code})` : null);
+                    const now = new Date();
+                    const retryAt = codeNum === 131049 ? new Date(now.getTime() + 24 * 60 * 60 * 1000) : null;
+                    const shouldScheduleRetry =
+                      codeNum === 131049 &&
+                      Boolean(recipient.campaign?.autoRetry131049) &&
+                      (recipient.retries ?? 0) < 2 &&
+                      (!recipient.campaign?.expiresAt || retryAt! < recipient.campaign.expiresAt);
+
                     await fastify.prisma.campaignRecipient.updateMany({
                       where: { id: recipient.id, status: { in: ["pending", "sent", "accepted"] } },
                       data: {
                         status: "failed",
-                        ...(() => {
-                          const e = normalizeMetaError(su.errors?.[0]);
-                          if (e) return { errorMessage: e.code !== null && !e.title && !e.message && !e.details ? `Meta delivery failed (code ${e.code})` : formatMetaError(e) };
-                          return su.errors?.[0]?.code ? { errorMessage: `Meta delivery failed (code ${su.errors[0].code})` } : {};
-                        })(),
+                        failedAt: now,
+                        ...(errorCode ? { errorCode } : {}),
+                        ...(errorMessage ? { errorMessage } : {}),
+                        ...(shouldScheduleRetry && retryAt ? { nextRetryAt: retryAt } : {}),
                       },
                     });
+
+                    if (codeNum === 131049 && recipient.contactId) {
+                      const cooldownUntil = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+                      await fastify.prisma.contact
+                        ?.updateMany({
+                          where: { id: recipient.contactId },
+                          data: { marketingCooldownUntil: cooldownUntil, lastMarketingBlockedAt: now },
+                        })
+                        .catch(() => undefined);
+                    }
                   } else if (newRecipientRank > currentRecipientRank) {
                     await fastify.prisma.campaignRecipient.update({
                       where: { id: recipient.id },

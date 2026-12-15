@@ -36,6 +36,7 @@ interface Props {
   onSent?: () => void;
   onCreateDeal?: () => void;
   contact?: { firstName: string | null; lastName: string | null } | null;
+  serviceWindowActive?: boolean;
 }
 
 function substituteVars(content: string, contact?: { firstName: string | null; lastName: string | null } | null): string {
@@ -44,7 +45,7 @@ function substituteVars(content: string, contact?: { firstName: string | null; l
     .replace(/\{\{last_name\}\}/g, contact?.lastName ?? "");
 }
 
-export function SendMessageForm({ conversationId, prefillText, onSent, onCreateDeal, contact }: Props): JSX.Element {
+export function SendMessageForm({ conversationId, prefillText, onSent, onCreateDeal, contact, serviceWindowActive }: Props): JSX.Element {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -329,6 +330,7 @@ export function SendMessageForm({ conversationId, prefillText, onSent, onCreateD
             <TemplatePicker
               conversationId={conversationId}
               initialSearch={templateSearch}
+              serviceWindowActive={serviceWindowActive}
               onSent={() => { void queryClient.invalidateQueries({ queryKey: ["messages", conversationId] }); onSent?.(); }}
               onClose={() => setTemplateOpen(false)}
             />

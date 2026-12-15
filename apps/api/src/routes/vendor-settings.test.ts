@@ -288,10 +288,18 @@ describe("vendor-settings RBAC (docs/prd-whatsapp-admin-role.md G1/G2/G3)", () =
   });
 
   it("whatsappAdmin can read marketing messages status", async () => {
-    rbacPrisma.vendorSetting.findUnique.mockResolvedValue({ value: "true" });
+    rbacPrisma.vendorSetting.findMany.mockResolvedValue([
+      { key: "marketing_messages_enabled", value: "true" },
+      { key: "marketing_messages_onboarding_status", value: "ONBOARDED" },
+    ]);
     const app = await buildAppAs("whatsappAdmin");
     const res = await app.inject({ method: "GET", url: "/v1/vendor-settings/marketing-messages/status" });
     expect(res.statusCode).toBe(200);
+    expect(res.json<{ data: { enabled: boolean; onboardingStatus: string; routingMode: string } }>().data).toMatchObject({
+      enabled: true,
+      onboardingStatus: "ONBOARDED",
+      routingMode: "CLOUD_API_FALLBACK",
+    });
     await app.close();
   });
 });

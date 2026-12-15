@@ -1,7 +1,8 @@
-import { Worker } from "bullmq";
-import { redisConnection } from "../lib/queue.js";
+import { Worker, type Queue } from "bullmq";
+import type { PrismaClient } from "@prisma/client";
+import { redisConnection, campaignQueue } from "../lib/queue.js";
 import { prisma } from "../lib/prisma.js";
-import { sendTextMessage, sendTemplateMessage } from "../lib/whatsapp.js";
+import { sendTextMessage, sendTemplateMessage, sendMarketingTemplateMessage, WaApiError } from "../lib/whatsapp.js";
 import { BillingBlockedError } from "../lib/billing/send-guard.js";
 import { describeSendFailure } from "../lib/meta-error.js";
 import { buildTemplateComponents, contactBodyVars } from "../lib/template-components.js";
@@ -110,9 +111,82 @@ function extractCarouselImageCardCount(components: unknown[]): number {
     ).length;
 }
 
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+const MAX_131049_AUTO_RETRIES = 2;
+
+export async function processDue131049Retries(
+  db: Pick<PrismaClient, "campaign" | "campaignRecipient">,
+  queue: Pick<Queue, "add">,
+  now: Date = new Date(),
+): Promise<number> {
+  const dueRecipients = await db.campaignRecipient.findMany({
+    where: {
+      status: "failed",
+      errorCode: "131049",
+      retries: { lt: MAX_131049_AUTO_RETRIES },
+      nextRetryAt: { lte: now },
+      campaign: {
+        autoRetry131049: true,
+        status: { in: ["completed", "running"] },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+    },
+    select: { id: true, campaignId: true },
+    take: 500,
+  });
+  if (dueRecipients.length === 0) return 0;
+
+  const byCampaign = new Map<string, string[]>();
+  for (const r of dueRecipients) {
+    const list = byCampaign.get(r.campaignId) ?? [];
+    list.push(r.id);
+    byCampaign.set(r.campaignId, list);
+  }
+
+  let requeuedCampaigns = 0;
+  for (const [campaignId, recipientIds] of byCampaign) {
+    const campaign = await db.campaign.findFirst({
+      where: { id: campaignId },
+      select: { id: true, organizationId: true, status: true, segments: { take: 1, select: { segmentId: true } } },
+    });
+    if (!campaign) continue;
+
+    await db.campaignRecipient.updateMany({
+      where: { id: { in: recipientIds }, status: "failed" },
+      data: { status: "pending", nextRetryAt: null },
+    });
+    if (campaign.status !== "running") {
+      await db.campaign.update({ where: { id: campaign.id }, data: { status: "running" } });
+    }
+    await queue.add(
+      "send-campaign",
+      {
+        campaignId: campaign.id,
+        organizationId: campaign.organizationId,
+        ...(campaign.segments[0]?.segmentId ? { segmentId: campaign.segments[0].segmentId } : {}),
+      },
+      { delay: 0 },
+    );
+    requeuedCampaigns++;
+  }
+  return requeuedCampaigns;
+}
+
+export async function scheduleCampaignRetrySweepCron(): Promise<void> {
+  await campaignQueue.add(
+    "retry-131049-sweep",
+    {},
+    { repeat: { pattern: "*/15 * * * *" }, jobId: "campaign-retry-131049-sweep" },
+  );
+}
+
 export const campaignWorker = new Worker<CampaignJob>(
   "campaigns",
   async (job) => {
+    if (job.name === "retry-131049-sweep") {
+      await processDue131049Retries(prisma, campaignQueue, new Date());
+      return;
+    }
     const { campaignId, organizationId, segmentId, groupIds } = job.data;
 
     const [campaign, org] = await Promise.all([
@@ -135,12 +209,12 @@ export const campaignWorker = new Worker<CampaignJob>(
     const templateBody = campaign.templateId ?? "";
     const intervalMs = (campaign.messageInterval ?? 1) * 1000;
 
-    type MetaTemplate = { name: string; language: string; metaTemplateId: string | null; components: unknown[] };
+    type MetaTemplate = { name: string; language: string; category: string; metaTemplateId: string | null; components: unknown[] };
     let metaTemplate: MetaTemplate | null = null;
     if (isTemplateCampaign && campaign.templateId) {
       const row = await prisma.template.findUnique({
         where: { id: campaign.templateId },
-        select: { name: true, language: true, metaTemplateId: true, components: true },
+        select: { name: true, language: true, category: true, metaTemplateId: true, components: true },
       });
       if (row) {
         metaTemplate = { ...row, components: (row.components ?? []) as unknown[] };
@@ -181,12 +255,56 @@ export const campaignWorker = new Worker<CampaignJob>(
           data: { campaignId, organizationId, phoneNumber: phone, status: "pending" },
         });
       }
-      if (recipient.status === "sent" || recipient.status === "delivered") { sent++; continue; }
+      if (
+        recipient.status === "sent" ||
+        recipient.status === "accepted" ||
+        recipient.status === "delivered" ||
+        recipient.status === "played" ||
+        recipient.status === "read"
+      ) {
+        sent++;
+        continue;
+      }
+      if (recipient.status === "failed") {
+        failed++;
+        continue;
+      }
+      if (recipient.status === "expired" || recipient.status === "cancelled") {
+        continue;
+      }
 
       const contact = await prisma.contact.findFirst({
         where: { organizationId, phoneNumber: phone },
-        select: { id: true, firstName: true, lastName: true, phoneNumber: true, email: true },
+        select: { id: true, firstName: true, lastName: true, phoneNumber: true, email: true, marketingCooldownUntil: true },
       });
+
+      const now = new Date();
+      if (
+        isTemplateCampaign &&
+        metaTemplate?.category === "marketing" &&
+        campaign.respectCooldown !== false &&
+        contact?.marketingCooldownUntil &&
+        contact.marketingCooldownUntil > now
+      ) {
+        const retryAt =
+          campaign.autoRetry131049 &&
+          (recipient.retries ?? 0) < MAX_131049_AUTO_RETRIES &&
+          (!campaign.expiresAt || contact.marketingCooldownUntil < campaign.expiresAt)
+            ? contact.marketingCooldownUntil
+            : null;
+        await prisma.campaignRecipient.update({
+          where: { id: recipient.id },
+          data: {
+            status: "failed",
+            errorCode: "131049",
+            errorMessage: "Skipped: recipient is in 24h Meta marketing cooldown (code 131049)",
+            failedAt: now,
+            nextRetryAt: retryAt,
+          },
+        });
+        failed++;
+        continue;
+      }
 
       if (contact && (!recipient.fullName || !recipient.contactId)) {
         const fullName = [contact.firstName, contact.lastName].filter(Boolean).join(" ") || null;
@@ -261,9 +379,24 @@ export const campaignWorker = new Worker<CampaignJob>(
             body: bodyVars,
             ...(cardVars ? { cards: cardVars } : {}),
           });
-          ({ messageId } = await sendTemplateMessage(
-            phoneNumberId, phone, metaTemplate.name, metaTemplate.language, components, accessToken
-          ));
+          if (metaTemplate.category === "marketing" && typeof sendMarketingTemplateMessage === "function") {
+            ({ messageId } = await sendMarketingTemplateMessage(
+              phoneNumberId,
+              phone,
+              metaTemplate.name,
+              metaTemplate.language,
+              components,
+              accessToken,
+              {
+                productPolicy: "CLOUD_API_FALLBACK",
+                ...(typeof campaign.ttlSeconds === "number" ? { ttlSeconds: campaign.ttlSeconds } : {}),
+              },
+            ));
+          } else {
+            ({ messageId } = await sendTemplateMessage(
+              phoneNumberId, phone, metaTemplate.name, metaTemplate.language, components, accessToken
+            ));
+          }
         } else {
           ({ messageId } = await sendTextMessage(phoneNumberId, phone, body, accessToken));
         }
@@ -339,17 +472,44 @@ export const campaignWorker = new Worker<CampaignJob>(
           break;
         }
         const errorMessage = describeSendFailure(err);
+        const errorCode = err instanceof WaApiError && err.metaCode != null ? String(err.metaCode) : null;
+        const failTime = new Date();
         if (isTransientError(err) && (recipient.retries ?? 0) < 3) {
           await prisma.campaignRecipient.update({
             where: { id: recipient.id },
-            data: { status: "pending", errorMessage, retries: { increment: 1 } },
+            data: { status: "pending", errorMessage, ...(errorCode ? { errorCode } : {}), retries: { increment: 1 } },
           });
           await sleep(2000);
         } else {
+          const retryAt =
+            errorCode === "131049" &&
+            campaign.autoRetry131049 &&
+            (recipient.retries ?? 0) < MAX_131049_AUTO_RETRIES
+              ? new Date(failTime.getTime() + TWENTY_FOUR_HOURS_MS)
+              : null;
+          const validRetryAt = retryAt && (!campaign.expiresAt || retryAt < campaign.expiresAt) ? retryAt : null;
           await prisma.campaignRecipient.update({
             where: { id: recipient.id },
-            data: { status: "failed", errorMessage, retries: { increment: 1 } },
+            data: {
+              status: "failed",
+              errorMessage,
+              failedAt: failTime,
+              ...(errorCode ? { errorCode } : {}),
+              ...(validRetryAt ? { nextRetryAt: validRetryAt } : {}),
+              retries: { increment: 1 },
+            },
           });
+          if (errorCode === "131049" && contact) {
+            await prisma.contact
+              .updateMany({
+                where: { id: contact.id },
+                data: {
+                  marketingCooldownUntil: new Date(failTime.getTime() + TWENTY_FOUR_HOURS_MS),
+                  lastMarketingBlockedAt: failTime,
+                },
+              })
+              .catch(() => undefined);
+          }
           failed++;
         }
       }

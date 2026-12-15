@@ -8,6 +8,7 @@ import { clientFetch } from "@/lib/client-fetch";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Toast, useToast } from "@/components/ui/Toast";
 import { getSocket } from "@/lib/socket";
 
 const API_URL = process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000";
@@ -23,6 +24,9 @@ interface Campaign {
   campaignType: string;
   messageInterval: number | null;
   templateId: string | null;
+  autoRetry131049?: boolean;
+  respectCooldown?: boolean;
+  ttlSeconds?: number | null;
 }
 
 interface Stats {
@@ -34,6 +38,13 @@ interface Stats {
   failed: number;
   pending: number;
   expired: number;
+}
+
+interface FailureBreakdown {
+  ecosystemLimited131049: number;
+  inCooldown131049: number;
+  eligibleToRequeue: number;
+  scheduledRetries: number;
 }
 
 interface Progress {
@@ -52,10 +63,11 @@ export default function CampaignDetailPage(): JSX.Element {
   const { id } = useParams<{ id: string }>();
   const { getToken } = useAuth();
   const queryClient = useQueryClient();
+  const { toast, toastState, setToastOpen } = useToast();
   const [progress, setProgress] = useState<Progress | null>(null);
   const [acting, setActing] = useState(false);
 
-  const { data: report } = useQuery<{ campaign: Campaign; stats: Stats }>({
+  const { data: report } = useQuery<{ campaign: Campaign; stats: Stats; failureBreakdown?: FailureBreakdown }>({
     queryKey: ["campaign-report", id],
     queryFn: async () => {
       const token = await getToken();
@@ -63,7 +75,7 @@ export default function CampaignDetailPage(): JSX.Element {
         token: token ?? "",
       });
       if (!res.ok) throw new Error("Failed");
-      return (await res.json() as { data: { campaign: Campaign; stats: Stats } }).data;
+      return (await res.json() as { data: { campaign: Campaign; stats: Stats; failureBreakdown?: FailureBreakdown } }).data;
     },
     refetchInterval: (query) => query.state.data?.campaign.status === "running" ? 10000 : false,
   });
@@ -107,14 +119,27 @@ export default function CampaignDetailPage(): JSX.Element {
     };
   }, [id, queryClient]);
 
-  async function doAction(action: string) {
+  async function doAction(action: string, body?: Record<string, unknown>) {
     setActing(true);
     try {
       const token = await getToken();
-      await clientFetch(`${API_URL}/v1/campaigns/${id}/${action}`, {
+      const res = await clientFetch(`${API_URL}/v1/campaigns/${id}/${action}`, {
         method: "POST",
         token: token ?? "",
+        ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
       });
+      if (action === "requeue-failed" && res.ok) {
+        const json = (await res.json()) as { data?: { requeued?: number; skippedCooldown131049?: number } };
+        const requeued = json.data?.requeued ?? 0;
+        const skipped = json.data?.skippedCooldown131049 ?? 0;
+        if (requeued === 0 && skipped > 0) {
+          toast(`All ${skipped} failed recipient(s) are in 24h Meta 131049 cooldown. Wait 24h or use Force Retry.`, { variant: "error" });
+        } else if (skipped > 0) {
+          toast(`Requeued ${requeued} recipient(s); skipped ${skipped} in 24h Meta 131049 cooldown.`, { variant: "success" });
+        } else {
+          toast(`Requeued ${requeued} recipient(s).`, { variant: "success" });
+        }
+      }
       await queryClient.invalidateQueries({ queryKey: ["campaign-report", id] });
       await queryClient.invalidateQueries({ queryKey: ["campaigns"] });
     } finally {
@@ -132,7 +157,7 @@ export default function CampaignDetailPage(): JSX.Element {
     );
   }
 
-  const { campaign, stats } = report;
+  const { campaign, stats, failureBreakdown } = report;
 
   // Cumulative funnel — each tier includes all higher tiers (a "read" message was also sent + delivered)
   const funnelSent = stats.sent + stats.accepted + stats.delivered + stats.played + stats.read + stats.failed;
@@ -259,11 +284,51 @@ export default function CampaignDetailPage(): JSX.Element {
           </div>
         )}
 
+        {/* 131049 Meta Frequency Cap Explanation */}
+        {failureBreakdown && failureBreakdown.ecosystemLimited131049 > 0 && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm space-y-1.5">
+            <p className="font-semibold text-amber-900">
+              {failureBreakdown.ecosystemLimited131049} recipient{failureBreakdown.ecosystemLimited131049 === 1 ? "" : "s"} blocked by Meta&apos;s per-user marketing limit (code 131049)
+            </p>
+            <p className="text-xs text-amber-800 leading-relaxed">
+              Meta withheld these marketing messages because each recipient already reached their cross-business WhatsApp marketing quota.
+              <strong> Meta did not bill you for these messages.</strong> Wait at least 24 hours before retrying, or wait for the recipient to reply.
+            </p>
+            <div className="flex flex-wrap gap-3 text-xs text-amber-900 pt-1">
+              {failureBreakdown.inCooldown131049 > 0 && (
+                <span>In 24h cooldown: <strong>{failureBreakdown.inCooldown131049}</strong></span>
+              )}
+              {failureBreakdown.scheduledRetries > 0 && (
+                <span>Auto-retries scheduled: <strong>{failureBreakdown.scheduledRetries}</strong></span>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Requeue */}
         {stats.failed > 0 && campaign.status !== "running" && (
-          <Button variant="secondary" size="sm" onClick={() => { void doAction("requeue-failed"); }} disabled={acting}>
-            Requeue {stats.failed} failed {stats.failed === 1 ? "recipient" : "recipients"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => { void doAction("requeue-failed"); }}
+              disabled={acting || (failureBreakdown ? failureBreakdown.eligibleToRequeue === 0 : false)}
+            >
+              {failureBreakdown && failureBreakdown.inCooldown131049 > 0
+                ? `Requeue ${failureBreakdown.eligibleToRequeue} eligible (${failureBreakdown.inCooldown131049} in 24h cooldown)`
+                : `Requeue ${stats.failed} failed ${stats.failed === 1 ? "recipient" : "recipients"}`}
+            </Button>
+            {failureBreakdown && failureBreakdown.inCooldown131049 > 0 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => { void doAction("requeue-failed", { force: true }); }}
+                disabled={acting}
+              >
+                Force retry all ({stats.failed})
+              </Button>
+            )}
+          </div>
         )}
 
         {/* Timestamps */}
@@ -272,6 +337,10 @@ export default function CampaignDetailPage(): JSX.Element {
           {campaign.sentAt && <p>Sent: {new Date(campaign.sentAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</p>}
         </div>
       </div>
+      <Toast
+        {...toastState}
+        onOpenChange={setToastOpen}
+      />
     </div>
   );
 }

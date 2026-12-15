@@ -15,6 +15,26 @@ import { assertSendingAllowed } from "./billing/send-guard.js";
 
 const WA_BASE = "https://graph.facebook.com/v25.0";
 
+export const DEFAULT_DATA_LOCALIZATION_REGION = "IN";
+export const SUPPORTED_LOCAL_STORAGE_REGIONS = [
+  "IN", "AU", "ID", "JP", "SG", "KR", "DE", "CH", "GB", "BR", "BH", "ZA", "AE", "CA",
+] as const;
+
+export function resolveDefaultDataLocalizationRegion(orgSetting?: string | null): string | null {
+  const pick = (v: string | null | undefined): string | null | undefined => {
+    const t = v?.trim().toUpperCase();
+    if (!t) return undefined;
+    if (t === "OFF" || t === "DISABLED" || t === "NONE") return null;
+    if ((SUPPORTED_LOCAL_STORAGE_REGIONS as readonly string[]).includes(t)) return t;
+    return undefined;
+  };
+  const fromOrg = pick(orgSetting);
+  if (fromOrg !== undefined) return fromOrg;
+  const fromEnv = pick(process.env["WA_DATA_LOCALIZATION_REGION"]);
+  if (fromEnv !== undefined) return fromEnv;
+  return DEFAULT_DATA_LOCALIZATION_REGION;
+}
+
 interface WaSendResult {
   messageId: string;
 }
@@ -619,8 +639,9 @@ export async function getHealthStatus(
 export async function registerPhoneNumber(
   organizationId: string,
   phoneNumber: string,
-  pinCode: string
-): Promise<{ success: boolean }> {
+  pinCode: string,
+  regionOverride?: string | null,
+): Promise<{ success: boolean; dataLocalizationRegion: string | null }> {
   void phoneNumber;
   await maybeRefreshExpiringToken(organizationId);
   const settings = await prisma.vendorSetting.findMany({
@@ -633,6 +654,9 @@ export async function registerPhoneNumber(
   if (!phoneNumberId || !accessToken) {
     throw new Error("WhatsApp phone number ID or access token not configured");
   }
+  const region = regionOverride !== undefined
+    ? regionOverride
+    : resolveDefaultDataLocalizationRegion(map["data_localization_region"]);
   const res = await fetch(`${WA_BASE}/${phoneNumberId}/register`, {
     method: "POST",
     headers: {
@@ -642,13 +666,204 @@ export async function registerPhoneNumber(
     body: JSON.stringify({
       messaging_product: "whatsapp",
       pin: pinCode,
+      ...(region ? { data_localization_region: region } : {}),
     }),
   });
   if (!res.ok) {
-    const err = await res.json() as unknown;
-    throw new Error(`Phone registration failed: ${JSON.stringify(err)}`);
+    throw await waError("Phone registration failed", res, { organizationId });
   }
-  return { success: true };
+  await Promise.all([
+    prisma.vendorSetting.upsert({
+      where: { organizationId_key: { organizationId, key: "wa_register_pin" } },
+      create: { organizationId, key: "wa_register_pin", value: pinCode, dataType: "string" },
+      update: { value: pinCode },
+    }),
+    ...(region
+      ? [
+          prisma.vendorSetting.upsert({
+            where: { organizationId_key: { organizationId, key: "data_localization_status" } },
+            create: { organizationId, key: "data_localization_status", value: "IN_COUNTRY_STORAGE_ENABLED", dataType: "string" },
+            update: { value: "IN_COUNTRY_STORAGE_ENABLED" },
+          }),
+          prisma.vendorSetting.upsert({
+            where: { organizationId_key: { organizationId, key: "data_localization_region" } },
+            create: { organizationId, key: "data_localization_region", value: region, dataType: "string" },
+            update: { value: region },
+          }),
+        ]
+      : []),
+  ]);
+  return { success: true, dataLocalizationRegion: region };
+}
+
+export interface LocalStorageConfig {
+  status: string;
+  region: string | null;
+  phoneStatus: string | null;
+  platformType: string | null;
+  hasStoredPin: boolean;
+}
+
+export async function getLocalStorageConfig(organizationId: string): Promise<LocalStorageConfig> {
+  await maybeRefreshExpiringToken(organizationId);
+  const settings = await prisma.vendorSetting.findMany({
+    where: { organizationId },
+    select: { key: true, value: true },
+  });
+  const map = Object.fromEntries(settings.map((s) => [s.key, s.value]));
+  const phoneNumberId = map["current_phone_number_id"];
+  const accessToken = map["whatsapp_access_token"];
+  if (!phoneNumberId || !accessToken) {
+    throw new Error("WhatsApp phone number ID or access token not configured");
+  }
+  const [settingsRes, phoneRes] = await Promise.all([
+    fetch(`${WA_BASE}/${phoneNumberId}/settings`, { headers: { Authorization: `Bearer ${accessToken}` } }),
+    fetch(`${WA_BASE}/${phoneNumberId}?fields=status,platform_type`, { headers: { Authorization: `Bearer ${accessToken}` } }),
+  ]);
+  if (!settingsRes.ok) {
+    throw await waError("Local storage settings fetch failed", settingsRes, { organizationId });
+  }
+  const body = (await settingsRes.json()) as {
+    storage_configuration?: { status?: string; data_localization_region?: string };
+  };
+  const phoneInfo = phoneRes.ok
+    ? ((await phoneRes.json()) as { status?: string; platform_type?: string })
+    : {};
+  const status = body.storage_configuration?.status ?? "IN_COUNTRY_STORAGE_DISABLED";
+  const region = body.storage_configuration?.data_localization_region ?? null;
+
+  await Promise.all([
+    prisma.vendorSetting.upsert({
+      where: { organizationId_key: { organizationId, key: "data_localization_status" } },
+      create: { organizationId, key: "data_localization_status", value: status, dataType: "string" },
+      update: { value: status },
+    }),
+    prisma.vendorSetting.upsert({
+      where: { organizationId_key: { organizationId, key: "data_localization_region" } },
+      create: { organizationId, key: "data_localization_region", value: region ?? "", dataType: "string" },
+      update: { value: region ?? "" },
+    }),
+  ]);
+
+  return {
+    status,
+    region,
+    phoneStatus: phoneInfo.status ?? map["phone_info_status"] ?? null,
+    platformType: phoneInfo.platform_type ?? null,
+    hasStoredPin: Boolean(map["wa_register_pin"]),
+  };
+}
+
+export async function configureLocalStorage(
+  organizationId: string,
+  opts: { region?: string; pin?: string; enable?: boolean },
+): Promise<{ status: string; region: string | null }> {
+  await maybeRefreshExpiringToken(organizationId);
+  const settings = await prisma.vendorSetting.findMany({
+    where: { organizationId },
+    select: { key: true, value: true },
+  });
+  const map = Object.fromEntries(settings.map((s) => [s.key, s.value]));
+  const phoneNumberId = map["current_phone_number_id"];
+  const accessToken = map["whatsapp_access_token"];
+  if (!phoneNumberId || !accessToken) {
+    throw new Error("WhatsApp phone number ID or access token not configured");
+  }
+
+  const enable = opts.enable !== false;
+  const region = enable
+    ? (opts.region?.trim().toUpperCase() || DEFAULT_DATA_LOCALIZATION_REGION)
+    : null;
+  if (enable && (!region || !(SUPPORTED_LOCAL_STORAGE_REGIONS as readonly string[]).includes(region))) {
+    throw new Error(`Unsupported data localization region: ${opts.region}`);
+  }
+
+  const phoneRes = await fetch(`${WA_BASE}/${phoneNumberId}?fields=status,platform_type,is_on_biz_app`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  const phoneInfo = phoneRes.ok
+    ? ((await phoneRes.json()) as { status?: string; platform_type?: string; is_on_biz_app?: boolean })
+    : {};
+  const isRegistered = phoneInfo.platform_type === "CLOUD_API" || phoneInfo.status === "CONNECTED";
+  const pin = opts.pin?.trim() || map["wa_register_pin"]?.trim() || "";
+
+  if (isRegistered && !/^\d{6}$/.test(pin)) {
+    const err = new Error("A 6-digit two-step verification PIN is required to re-register this phone number with local storage.") as Error & { code?: string };
+    err.code = "PIN_REQUIRED";
+    throw err;
+  }
+
+  if (isRegistered) {
+    const deregRes = await fetch(`${WA_BASE}/${phoneNumberId}/deregister`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    if (!deregRes.ok) {
+      throw await waError("Phone deregistration failed before updating local storage", deregRes, { organizationId });
+    }
+  }
+
+  const storageBody = enable
+    ? { storage_configuration: { status: "IN_COUNTRY_STORAGE_ENABLED", data_localization_region: region } }
+    : { storage_configuration: { status: "IN_COUNTRY_STORAGE_DISABLED" } };
+
+  const setRes = await fetch(`${WA_BASE}/${phoneNumberId}/settings`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify(storageBody),
+  });
+  if (!setRes.ok) {
+    // Roll back registration if we had just deregistered a live number.
+    if (isRegistered && /^\d{6}$/.test(pin)) {
+      await fetch(`${WA_BASE}/${phoneNumberId}/register`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ messaging_product: "whatsapp", pin }),
+      }).catch(() => undefined);
+    }
+    throw await waError("Updating local storage settings failed", setRes, { organizationId });
+  }
+
+  if (isRegistered && /^\d{6}$/.test(pin)) {
+    const regRes = await fetch(`${WA_BASE}/${phoneNumberId}/register`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        pin,
+        ...(region ? { data_localization_region: region } : {}),
+      }),
+    });
+    if (!regRes.ok) {
+      throw await waError("Re-registering phone number after updating local storage failed", regRes, { organizationId });
+    }
+  }
+
+  const nextStatus = enable ? "IN_COUNTRY_STORAGE_ENABLED" : "IN_COUNTRY_STORAGE_DISABLED";
+  await Promise.all([
+    prisma.vendorSetting.upsert({
+      where: { organizationId_key: { organizationId, key: "data_localization_status" } },
+      create: { organizationId, key: "data_localization_status", value: nextStatus, dataType: "string" },
+      update: { value: nextStatus },
+    }),
+    prisma.vendorSetting.upsert({
+      where: { organizationId_key: { organizationId, key: "data_localization_region" } },
+      create: { organizationId, key: "data_localization_region", value: region ?? "", dataType: "string" },
+      update: { value: region ?? "" },
+    }),
+    ...(/^\d{6}$/.test(pin)
+      ? [
+          prisma.vendorSetting.upsert({
+            where: { organizationId_key: { organizationId, key: "wa_register_pin" } },
+            create: { organizationId, key: "wa_register_pin", value: pin, dataType: "string" },
+            update: { value: pin },
+          }),
+        ]
+      : []),
+  ]);
+
+  return { status: nextStatus, region };
 }
 
 export async function getPhoneInfo(
@@ -710,7 +925,7 @@ export async function syncAllMetaData(organizationId: string): Promise<void> {
     return r.json() as Promise<T>;
   };
 
-  const [phoneInfoResult, businessProfileResult, wabaInfoResult, displayNameResult, marketingResult] =
+  const [phoneInfoResult, businessProfileResult, wabaInfoResult, displayNameResult, marketingResult, storageResult] =
     await Promise.allSettled([
       // 1. Phone info + quality rating
       fetchMeta<{ messaging_limit_tier?: string; status?: string; is_on_biz_app?: boolean; is_pin_enabled?: boolean; last_onboarded_time?: string; quality_rating?: string }>(
@@ -740,6 +955,12 @@ export async function syncAllMetaData(organizationId: string): Promise<void> {
       fetchMeta<{ marketing_messages_onboarding_status?: string }>(
         `${WA_BASE}/${wabaId}?fields=marketing_messages_onboarding_status`,
         "marketing_status",
+      ),
+
+      // 6. Cloud API local storage configuration (India IN / regional storage)
+      fetchMeta<{ storage_configuration?: { status?: string; data_localization_region?: string } }>(
+        `${WA_BASE}/${phoneNumberId}/settings`,
+        "storage_settings",
       ),
     ]);
 
@@ -811,6 +1032,14 @@ export async function syncAllMetaData(organizationId: string): Promise<void> {
     const d = marketingResult.value;
     if (d.marketing_messages_onboarding_status) {
       upserts.push({ key: "marketing_messages_onboarding_status", value: d.marketing_messages_onboarding_status });
+    }
+  }
+
+  if (storageResult.status === "fulfilled") {
+    const sc = storageResult.value.storage_configuration;
+    if (sc?.status) upserts.push({ key: "data_localization_status", value: sc.status });
+    if (sc?.data_localization_region !== undefined) {
+      upserts.push({ key: "data_localization_region", value: sc.data_localization_region ?? "" });
     }
   }
 
@@ -910,7 +1139,13 @@ export async function getMetaTemplateAnalytics(
   return res.json();
 }
 
-// ── Marketing template messages ───────────────────────────────────────────────
+// ── Marketing template messages (MM Lite / Marketing Messages API) ─────────────
+
+export interface MarketingMessageOptions {
+  productPolicy?: "CLOUD_API_FALLBACK" | "STRICT";
+  ttlSeconds?: number;
+  messageActivitySharing?: boolean;
+}
 
 export async function sendMarketingTemplateMessage(
   phoneNumberId: string,
@@ -918,34 +1153,123 @@ export async function sendMarketingTemplateMessage(
   templateName: string,
   languageCode: string,
   components: WaTemplateComponent[],
-  accessToken: string
+  accessToken: string,
+  opts: MarketingMessageOptions = {},
 ): Promise<WaSendResult> {
   // Payment-based pause: refuses the send (HTTP 402) when this organization is overdue and enforcement is on.
   await assertSendingAllowed(phoneNumberId);
+  const payload: Record<string, unknown> = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to,
+    type: "template",
+    template: {
+      name: templateName,
+      language: { code: languageCode },
+      ...(components.length > 0 && { components }),
+    },
+    product_policy: opts.productPolicy ?? "CLOUD_API_FALLBACK",
+  };
+  if (typeof opts.ttlSeconds === "number" && Number.isFinite(opts.ttlSeconds)) {
+    payload["time_to_live"] = Math.max(43_200, Math.min(2_592_000, Math.round(opts.ttlSeconds)));
+  }
+  if (typeof opts.messageActivitySharing === "boolean") {
+    payload["message_activity_sharing"] = opts.messageActivitySharing;
+  }
+
   const res = await fetch(`${WA_BASE}/${phoneNumberId}/marketing_messages`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      recipient_type: "individual",
-      to,
-      type: "template",
-      template: {
-        name: templateName,
-        language: { code: languageCode },
-        ...(components.length > 0 && { components }),
-      },
-    }),
+    body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    const err = await res.json() as unknown;
-    throw new Error(`WA marketing template send failed: ${JSON.stringify(err)}`);
+    throw await waError("WA marketing template send failed", res, { phoneNumberId });
   }
   const data = await res.json() as WaMessageResponse;
   return { messageId: data.messages[0]!.id };
+}
+
+export async function getMarketingMessagesOnboardingStatus(
+  organizationId: string,
+): Promise<{ onboardingStatus: string | null; metaBusinessId: string | null; enabled: boolean }> {
+  await maybeRefreshExpiringToken(organizationId);
+  const settings = await prisma.vendorSetting.findMany({
+    where: {
+      organizationId,
+      key: { in: ["whatsapp_business_account_id", "whatsapp_access_token", "meta_business_id", "marketing_messages_onboarding_status"] },
+    },
+    select: { key: true, value: true },
+  });
+  const map = Object.fromEntries(settings.map((s) => [s.key, s.value]));
+  const wabaId = map["whatsapp_business_account_id"];
+  const accessToken = map["whatsapp_access_token"];
+  let onboardingStatus = map["marketing_messages_onboarding_status"] || null;
+
+  if (wabaId && accessToken) {
+    const res = await fetch(
+      `${WA_BASE}/${wabaId}?fields=marketing_messages_onboarding_status`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    ).catch(() => null);
+    if (res?.ok) {
+      const json = (await res.json()) as { marketing_messages_onboarding_status?: string };
+      if (json.marketing_messages_onboarding_status) {
+        onboardingStatus = json.marketing_messages_onboarding_status;
+        await prisma.vendorSetting.upsert({
+          where: { organizationId_key: { organizationId, key: "marketing_messages_onboarding_status" } },
+          create: { organizationId, key: "marketing_messages_onboarding_status", value: onboardingStatus, dataType: "string" },
+          update: { value: onboardingStatus },
+        });
+      }
+    }
+  }
+
+  return {
+    onboardingStatus,
+    metaBusinessId: map["meta_business_id"] || null,
+    enabled: onboardingStatus === "ONBOARDED",
+  };
+}
+
+export async function requestMarketingMessagesOnboarding(
+  organizationId: string,
+): Promise<{ onboardingStatus: string | null; requested: boolean; enabled: boolean }> {
+  const current = await getMarketingMessagesOnboardingStatus(organizationId);
+  if (current.onboardingStatus === "ONBOARDED") {
+    return { onboardingStatus: current.onboardingStatus, requested: false, enabled: true };
+  }
+
+  const settings = await prisma.vendorSetting.findMany({
+    where: { organizationId, key: { in: ["whatsapp_access_token", "meta_business_id"] } },
+    select: { key: true, value: true },
+  });
+  const map = Object.fromEntries(settings.map((s) => [s.key, s.value]));
+  const accessToken = map["whatsapp_access_token"];
+  const metaBusinessId = map["meta_business_id"];
+  if (!accessToken) throw new Error("WhatsApp access token not configured");
+
+  let requested = false;
+  if (metaBusinessId && (current.onboardingStatus === "ELIGIBLE" || current.onboardingStatus === null)) {
+    const solutionId = process.env["META_SOLUTION_ID"]?.trim();
+    const res = await fetch(`${WA_BASE}/${metaBusinessId}/onboard_partners_to_mm_lite`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify(solutionId ? { solution_id: solutionId } : {}),
+    });
+    if (!res.ok) {
+      throw await waError("Marketing Messages onboarding request failed", res, { organizationId });
+    }
+    requested = true;
+  }
+
+  const refreshed = await getMarketingMessagesOnboardingStatus(organizationId);
+  return {
+    onboardingStatus: refreshed.onboardingStatus,
+    requested,
+    enabled: refreshed.enabled,
+  };
 }
 
 export async function getNewDisplayName(

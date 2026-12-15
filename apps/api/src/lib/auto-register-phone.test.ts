@@ -97,6 +97,20 @@ describe("processOrg", () => {
     expect(JSON.parse(calls[1]!.body!).pin).toBe("111111");
   });
 
+  it("includes data_localization_region=IN during registration when configured", async () => {
+    const { deps, store, calls } = makeDeps(base(), [unregistered, { status: 200, body: { success: true } }, registered]);
+    deps.defaultDataLocalizationRegion = "IN";
+    const r = await processOrg(deps, "org-1");
+    expect(r.outcome).toBe("registered");
+    expect(JSON.parse(calls[1]!.body!)).toEqual({
+      messaging_product: "whatsapp",
+      pin: "424242",
+      data_localization_region: "IN",
+    });
+    expect(store["data_localization_status"]).toBe("IN_COUNTRY_STORAGE_ENABLED");
+    expect(store["data_localization_region"]).toBe("IN");
+  });
+
   it("already registered at Meta: marks done, never calls register", async () => {
     const { deps, store, calls } = makeDeps(base(), [registered]);
     const r = await processOrg(deps, "org-1");

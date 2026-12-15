@@ -566,6 +566,8 @@ model Contact {
   externalId     String?        @map("external_id")  // external CRM/ERP reference (WhatsJet: bsuid)
   whatsappOptOut Boolean        @default(false) @map("whatsapp_opt_out") // compliance: never message opted-out
   waBlockedAt    DateTime?      @map("wa_blocked_at") // contact blocked your WA number
+  marketingCooldownUntil DateTime? @map("marketing_cooldown_until") // Meta 131049 per-user cap cooldown
+  lastMarketingBlockedAt DateTime? @map("last_marketing_blocked_at")
   disableBot     Boolean        @default(false) @map("disable_bot") // force human-agent for this contact
   assignedUserId  String?   @map("assigned_user_id")
   notes           String?   @db.Text
@@ -776,6 +778,9 @@ model Campaign {
   messageInterval  Int?                @map("message_interval") // seconds between sends
   mediaUrl         String?             @map("media_url") @db.Text
   cardMediaUrls    Json?               @map("card_media_urls")
+  autoRetry131049  Boolean             @default(false) @map("auto_retry_131049")
+  respectCooldown  Boolean             @default(true) @map("respect_cooldown")
+  ttlSeconds       Int?                @map("ttl_seconds")
   sentAt         DateTime?           @map("sent_at")
   createdAt      DateTime            @default(now()) @map("created_at")
   updatedAt      DateTime            @updatedAt @map("updated_at")
@@ -1369,7 +1374,10 @@ model CampaignRecipient {
   scheduledAt    DateTime?               @map("scheduled_at")
   sentAt         DateTime?               @map("sent_at")
   retries        Int                     @default(0)
+  errorCode      String?                 @map("error_code")
   errorMessage   String?                 @map("error_message")
+  failedAt       DateTime?               @map("failed_at")
+  nextRetryAt    DateTime?               @map("next_retry_at")
   messageId      String?                 @map("message_id") // populated once WA confirms send
   data           Json?
   createdAt      DateTime                @default(now()) @map("created_at")
@@ -1377,6 +1385,8 @@ model CampaignRecipient {
 
   @@index([campaignId])
   @@index([campaignId, status])
+  @@index([campaignId, status, errorCode])
+  @@index([status, errorCode, nextRetryAt])
   @@index([organizationId, campaignId, status])
   @@index([contactId])
   @@map("campaign_recipients")

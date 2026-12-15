@@ -11,7 +11,7 @@ import { inferMediaKind } from "../lib/public-api/send-mapping.js";
 import { safeErr } from "../lib/public-api/safe-err.js";
 import type { SendJob } from "../lib/public-api/queues.js";
 import {
-  sendTextMessage, sendMediaMessage, sendTemplateMessage, sendInteractiveMessage, sendLocationMessage, WaApiError,
+  sendTextMessage, sendMediaMessage, sendTemplateMessage, sendMarketingTemplateMessage, sendInteractiveMessage, sendLocationMessage, WaApiError,
 } from "../lib/whatsapp.js";
 
 async function fail(messageId: string, organizationId: string, errorCode: string | null, metaError: MetaDeliveryError | null = null): Promise<void> {
@@ -64,7 +64,9 @@ export async function processSendJob(job: Pick<Job<SendJob>, "data">): Promise<v
     switch (content.kind) {
       case "text": ({ messageId: wamid } = await sendTextMessage(phoneNumberId, to, content.text, token)); break;
       case "media": ({ messageId: wamid } = await sendMediaMessage(phoneNumberId, to, inferMediaKind(content.mediaUrl), content.mediaUrl, content.caption ?? undefined, token)); break;
-      case "template": ({ messageId: wamid } = await sendTemplateMessage(phoneNumberId, to, content.name, content.language, content.components, token)); break;
+      case "template": ({ messageId: wamid } = content.category === "marketing" && typeof sendMarketingTemplateMessage === "function"
+        ? await sendMarketingTemplateMessage(phoneNumberId, to, content.name, content.language, content.components, token, { productPolicy: "CLOUD_API_FALLBACK" })
+        : await sendTemplateMessage(phoneNumberId, to, content.name, content.language, content.components, token)); break;
       case "location": ({ messageId: wamid } = await sendLocationMessage(phoneNumberId, to, content, token)); break;
       case "interactive": ({ messageId: wamid } = await sendInteractiveMessage(phoneNumberId, to, content.interactive, token)); break;
     }

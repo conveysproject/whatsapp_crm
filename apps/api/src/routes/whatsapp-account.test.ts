@@ -9,9 +9,13 @@ vi.mock("../lib/whatsapp.js", () => ({
   updateDisplayName: vi.fn().mockResolvedValue({ success: true }),
   syncPhoneNumbers: vi.fn().mockResolvedValue([{ id: "pn-1", display_phone_number: "+919000000001" }]),
   getHealthStatus: vi.fn().mockResolvedValue({ status: "connected" }),
-  registerPhoneNumber: vi.fn().mockResolvedValue({ success: true }),
+  registerPhoneNumber: vi.fn().mockResolvedValue({ success: true, dataLocalizationRegion: "IN" }),
   setTwoStepVerification: vi.fn().mockResolvedValue({ success: true }),
   syncAllMetaData: vi.fn().mockResolvedValue(undefined),
+  getLocalStorageConfig: vi.fn().mockResolvedValue({ status: "IN_COUNTRY_STORAGE_ENABLED", region: "IN", phoneStatus: "CONNECTED", platformType: "CLOUD_API", hasStoredPin: true }),
+  configureLocalStorage: vi.fn().mockResolvedValue({ status: "IN_COUNTRY_STORAGE_ENABLED", region: "IN" }),
+  resolveDefaultDataLocalizationRegion: vi.fn().mockReturnValue("IN"),
+  requestMarketingMessagesOnboarding: vi.fn().mockResolvedValue({ onboardingStatus: "ONBOARDED", requested: false, enabled: true }),
 }));
 
 const mockPrisma = {
@@ -423,5 +427,42 @@ describe("settings_whatsapp sub gate", () => {
     const res = await app.inject({ method: "POST", url: "/v1/whatsapp-account/connect-webhook" });
     expect(res.statusCode).toBe(200);
     await app.close();
+  });
+});
+
+describe("India Local Storage & MM Lite endpoints", () => {
+  let app: FastifyInstance;
+  beforeEach(async () => { vi.resetModules(); vi.clearAllMocks(); app = await buildApp(); });
+  afterEach(async () => { await app.close(); });
+
+  it("GET /v1/whatsapp-account/local-storage returns Meta storage status", async () => {
+    const res = await app.inject({ method: "GET", url: "/v1/whatsapp-account/local-storage" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<{ data: { status: string; region: string } }>().data).toMatchObject({
+      status: "IN_COUNTRY_STORAGE_ENABLED",
+      region: "IN",
+    });
+  });
+
+  it("POST /v1/whatsapp-account/local-storage enables IN local storage", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/whatsapp-account/local-storage",
+      payload: { region: "IN", pin: "123456" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<{ data: { status: string; region: string } }>().data).toEqual({
+      status: "IN_COUNTRY_STORAGE_ENABLED",
+      region: "IN",
+    });
+  });
+
+  it("POST /v1/whatsapp-account/marketing-messages/onboard returns onboarding status", async () => {
+    const res = await app.inject({ method: "POST", url: "/v1/whatsapp-account/marketing-messages/onboard" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json<{ data: { enabled: boolean; onboardingStatus: string } }>().data).toMatchObject({
+      enabled: true,
+      onboardingStatus: "ONBOARDED",
+    });
   });
 });

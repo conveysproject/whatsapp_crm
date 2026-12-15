@@ -53,6 +53,9 @@ type VendorSettings = {
     new_display_name?: string;
     new_display_name_status?: string;
     marketing_messages_enabled?: string;
+    marketing_messages_onboarding_status?: string;
+    data_localization_status?: string;
+    data_localization_region?: string;
     whatsapp_access_token_expired?: boolean | string;
     whatsapp_token_type?: string;
     whatsapp_token_expires_at?: string;
@@ -678,6 +681,9 @@ export default function WhatsAppAccountPage(): JSX.Element {
             {/* Marketing Messages card */}
             <MarketingMessagesCard />
 
+            {/* India Local Storage card */}
+            <LocalStorageCard isConnected={isConnected} brandName={brandName} onUpdated={() => void qc.invalidateQueries({ queryKey: ["vendor-settings"] })} />
+
             {/* QR Code card */}
             <QrCodeCard />
 
@@ -1145,34 +1151,171 @@ function MarketingMessagesCard() {
     queryKey: ["marketing-messages-status"],
     queryFn: () => fetchJson("/api/v1/vendor-settings/marketing-messages/status"),
   });
-  const enabled = (statusData as { data?: { enabled: boolean } } | undefined)?.data?.enabled ?? false;
+  const payload = (statusData as { data?: { enabled: boolean; onboardingStatus?: string | null; routingMode?: string } } | undefined)?.data;
+  const enabled = payload?.enabled ?? false;
+  const onboardingStatus = payload?.onboardingStatus ?? null;
 
   const enable = useMutation({
     mutationFn: () =>
-      fetch("/api/v1/vendor-settings/marketing-messages/enable", { method: "POST" }).then((r) => r.json()),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["marketing-messages-status"] }),
+      fetch("/api/v1/vendor-settings/marketing-messages/enable", { method: "POST" }).then(async (r) => {
+        const json = (await r.json()) as { data?: unknown; error?: { message?: string } };
+        if (!r.ok) throw new Error(json.error?.message ?? "Request failed");
+        return json;
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["marketing-messages-status"] });
+      void qc.invalidateQueries({ queryKey: ["vendor-settings"] });
+    },
   });
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-      <div className="flex items-center justify-between px-5 py-4">
+      <div className="flex items-center justify-between gap-3 px-5 py-4">
         <div>
-          <h2 className="text-sm font-semibold text-gray-900">Marketing Messages</h2>
-          <p className="text-xs text-gray-400 mt-0.5">Smart delivery & template analytics</p>
+          <h2 className="text-sm font-semibold text-gray-900">Marketing Messages API (MM Lite)</h2>
+          <p className="text-xs text-gray-400 mt-0.5">
+            Routes marketing templates with CLOUD_API_FALLBACK &amp; TTL support
+          </p>
         </div>
         {enabled ? (
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-green-700 bg-green-50 border border-green-200 px-2.5 py-0.5 rounded-full">
-            <span className="w-1.5 h-1.5 bg-green-500 rounded-full" /> Enabled
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-green-700 bg-green-50 border border-green-200 px-2.5 py-0.5 rounded-full shrink-0">
+            <span className="w-1.5 h-1.5 bg-green-500 rounded-full" /> Onboarded
           </span>
         ) : (
           <button
             onClick={() => enable.mutate()}
             disabled={enable.isPending}
-            className="text-xs px-3 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+            className="text-xs px-3 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 shrink-0"
           >
-            {enable.isPending ? "Enabling…" : "Enable"}
+            {enable.isPending ? "Checking…" : onboardingStatus === "ELIGIBLE" ? "Request MM Lite" : "Refresh Status"}
           </button>
         )}
+      </div>
+      <div className="px-5 pb-3.5 text-xs text-gray-500 border-t border-gray-50 pt-2.5 space-y-1">
+        <p>
+          Meta status: <span className="font-mono text-gray-800">{onboardingStatus ?? "Fallback active (Cloud API)"}</span>
+        </p>
+        {enable.isError && (
+          <p className="text-red-600">{enable.error instanceof Error ? enable.error.message : "Failed to update status"}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LocalStorageCard({ isConnected, brandName, onUpdated }: { isConnected: boolean; brandName: string; onUpdated: () => void }) {
+  const qc = useQueryClient();
+  const [pin, setPin] = useState("");
+  const [showPinInput, setShowPinInput] = useState(false);
+
+  const { data: storageRes, isLoading, refetch } = useQuery({
+    queryKey: ["wa-local-storage"],
+    queryFn: () => fetchJson("/api/v1/whatsapp-account/local-storage"),
+    enabled: isConnected,
+    retry: false,
+  });
+
+  const cfg = (storageRes as {
+    data?: { status: string; region: string | null; phoneStatus: string | null; platformType: string | null; hasStoredPin: boolean };
+  } | undefined)?.data;
+
+  const isIndiaEnabled = cfg?.status === "IN_COUNTRY_STORAGE_ENABLED" && cfg?.region === "IN";
+
+  const applyIndiaStorage = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/v1/whatsapp-account/local-storage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ region: "IN", enable: true, ...(pin.trim() ? { pin: pin.trim() } : {}) }),
+      });
+      const json = (await res.json()) as { data?: unknown; error?: { code?: string; message?: string } };
+      if (!res.ok) {
+        const err = new Error(json.error?.message ?? "Failed to enable India local storage") as Error & { code?: string };
+        err.code = json.error?.code;
+        throw err;
+      }
+      return json;
+    },
+    onSuccess: () => {
+      setShowPinInput(false);
+      setPin("");
+      void qc.invalidateQueries({ queryKey: ["wa-local-storage"] });
+      onUpdated();
+    },
+    onError: (err: Error & { code?: string }) => {
+      if (err.code === "PIN_REQUIRED") setShowPinInput(true);
+    },
+  });
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+      <div className="flex items-center justify-between gap-3 px-5 py-4">
+        <div>
+          <h2 className="text-sm font-semibold text-gray-900">Meta Local Storage (India)</h2>
+          <p className="text-xs text-gray-400 mt-0.5">Store WhatsApp message bodies &amp; media at rest in India (IN)</p>
+        </div>
+        {isIndiaEnabled ? (
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-green-700 bg-green-50 border border-green-200 px-2.5 py-0.5 rounded-full shrink-0">
+            <span className="w-1.5 h-1.5 bg-green-500 rounded-full" /> India (IN)
+          </span>
+        ) : (
+          <button
+            onClick={() => applyIndiaStorage.mutate()}
+            disabled={!isConnected || applyIndiaStorage.isPending || isLoading}
+            className="text-xs px-3 py-1.5 bg-gray-900 text-white rounded-lg hover:bg-gray-800 disabled:opacity-50 shrink-0"
+          >
+            {applyIndiaStorage.isPending ? "Enabling…" : "Enable India (IN)"}
+          </button>
+        )}
+      </div>
+
+      <div className="px-5 pb-4 border-t border-gray-50 pt-2.5 space-y-2 text-xs text-gray-500">
+        {isConnected ? (
+          <div className="flex items-center justify-between">
+            <span>
+              Status: <span className="font-mono text-gray-800">{cfg?.status ?? (isLoading ? "Checking…" : "Unknown")}</span>
+              {cfg?.region ? ` (${cfg.region})` : ""}
+            </span>
+            <button onClick={() => void refetch()} className="text-blue-600 hover:underline">
+              Refresh
+            </button>
+          </div>
+        ) : (
+          <p>Connect a WhatsApp account to configure India local storage.</p>
+        )}
+
+        {showPinInput && !isIndiaEnabled && (
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 space-y-2">
+            <p className="text-amber-900">
+              Your number is already registered, so Meta requires your 6-digit two-step verification PIN to deregister, apply India (IN) storage, and re-register:
+            </p>
+            <div className="flex gap-2">
+              <input
+                type="password"
+                maxLength={6}
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                placeholder="6-digit PIN"
+                className="w-32 rounded border border-amber-300 bg-white px-2.5 py-1 text-xs font-mono text-gray-900 focus:outline-none"
+              />
+              <button
+                onClick={() => applyIndiaStorage.mutate()}
+                disabled={pin.length !== 6 || applyIndiaStorage.isPending}
+                className="px-3 py-1 bg-amber-700 text-white rounded text-xs font-medium disabled:opacity-50"
+              >
+                Apply &amp; Re-register
+              </button>
+            </div>
+          </div>
+        )}
+
+        {applyIndiaStorage.isError && (
+          <p className="text-red-600">{applyIndiaStorage.error instanceof Error ? applyIndiaStorage.error.message : "Failed to update storage"}</p>
+        )}
+
+        <p className="text-[11px] text-gray-400 leading-relaxed">
+          Meta holds in-transit messages outside India briefly during processing (up to 60m Cloud API / 90m MM Lite) before purging. For full India residency, host {brandName}&apos;s Postgres, Redis &amp; object storage in India too.
+        </p>
       </div>
     </div>
   );

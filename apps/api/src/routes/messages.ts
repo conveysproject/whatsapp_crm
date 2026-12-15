@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { conversationAccessWhere } from "../lib/conversation-access.js";
-import { sendTextMessage, sendMediaMessage, sendInteractiveMessage, sendTemplateMessage, WaApiError } from "../lib/whatsapp.js";
+import { sendTextMessage, sendMediaMessage, sendInteractiveMessage, sendTemplateMessage, sendMarketingTemplateMessage, WaApiError } from "../lib/whatsapp.js";
 import { formatMetaError, redactForLog } from "../lib/meta-error.js";
 import type { WaInteractivePayload } from "../lib/whatsapp.js";
 import { buildTemplateComponents, contactBodyVars } from "../lib/template-components.js";
@@ -365,7 +365,19 @@ export const messagesRouter: FastifyPluginAsync = async (fastify) => {
 
         let messageId: string;
         try {
-          ({ messageId } = await sendTemplateMessage(phoneNumberId, conversation.whatsappContactId, template.name, template.language, components, accessToken));
+          if (template.category === "marketing" && typeof sendMarketingTemplateMessage === "function") {
+            ({ messageId } = await sendMarketingTemplateMessage(
+              phoneNumberId,
+              conversation.whatsappContactId,
+              template.name,
+              template.language,
+              components,
+              accessToken,
+              { productPolicy: "CLOUD_API_FALLBACK" },
+            ));
+          } else {
+            ({ messageId } = await sendTemplateMessage(phoneNumberId, conversation.whatsappContactId, template.name, template.language, components, accessToken));
+          }
         } catch (err) {
           await markDraftFailed(draft.id, err, request.log);
           throw err;

@@ -14,7 +14,7 @@ import multipart from "@fastify/multipart";
 import socketioPlugin from "./plugins/socketio.js";
 import { rateLimitPlugin } from "./plugins/rate-limit.js";
 import "./workers/inbound-message.worker.js";
-import "./workers/campaign.worker.js";
+import { scheduleCampaignRetrySweepCron } from "./workers/campaign.worker.js";
 import "./workers/flow.worker.js";
 import "./workers/contact-import.worker.js";
 import "./workers/conversation-summary.worker.js";
@@ -92,6 +92,7 @@ async function start() {
   // Billing metering (shadow mode, counts only, never charges): always on (see docs/prd-billing-phase2a.md).
   startBillingMeteringWorker();
   scheduleBillingMeteringCron().catch((err) => server.log.warn({ err }, "Billing metering cron schedule failed"));
+  scheduleCampaignRetrySweepCron().catch((err) => server.log.warn({ err }, "Campaign 131049 retry sweep schedule failed"));
   if (process.env["PUBLIC_API_ENABLED"] === "true") {
     const publicApiWorkers = [startPublicApiSendWorker(), startPublicApiCallbackWorker()];
     // Usage metering: buffered in memory, flushed in batches (single-flight); the raw-log retention purge runs hourly.

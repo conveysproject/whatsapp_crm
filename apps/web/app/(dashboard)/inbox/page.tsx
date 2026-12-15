@@ -206,6 +206,7 @@ function InboxPageInner(): JSX.Element {
           onSent={() => setPrefillText("")}
           onCreateDeal={contact ? () => setShowOffer(true) : undefined}
           contact={contact}
+          serviceWindowActive={selectedConversation?.serviceWindowActive}
         />
       </div>
 

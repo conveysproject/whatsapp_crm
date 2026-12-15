@@ -1,5 +1,5 @@
 import type { JSX } from "react";
-import { formatDeliveryError, shortDeliveryError, type DeliveryError } from "@/lib/delivery-error";
+import { deliveryErrorHint, formatDeliveryError, shortDeliveryError, type DeliveryError } from "@/lib/delivery-error";
 
 const STATUS_COLOR: Record<string, string> = {
   failed: "bg-red-50 text-red-600",
@@ -16,6 +16,7 @@ export function LogStatusBadge({
   deliveryError?: DeliveryError | null;
 }): JSX.Element {
   const short = status === "failed" ? shortDeliveryError(deliveryError) : "";
+  const hint = status === "failed" ? deliveryErrorHint(deliveryError) : null;
   return (
     <>
       <span className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize ${colorClass ?? STATUS_COLOR[status] ?? "bg-gray-100 text-gray-600"}`}>
@@ -28,6 +29,15 @@ export function LogStatusBadge({
           title={formatDeliveryError(deliveryError)}
         >
           {short}
+        </span>
+      )}
+      {hint && (
+        <span
+          data-testid="delivery-hint"
+          className="block text-[10px] text-gray-500 mt-0.5 max-w-[14rem]"
+          title={hint.detail}
+        >
+          {hint.short}
         </span>
       )}
     </>

@@ -31,6 +31,7 @@ export const ELIGIBILITY_KEYS = [
   "wa_register_blocked",
   "wa_register_attempts",
   "wa_register_next_at",
+  "data_localization_region",
 ] as const;
 
 export const RESET_KEYS = [
@@ -70,6 +71,7 @@ export interface Deps {
   audit(entry: { actorId: string; action: string; targetType: string; targetId: string; metadata: Record<string, unknown> }): Promise<void>;
   now(): Date;
   randomPin(): string;
+  defaultDataLocalizationRegion?: string | null;
 }
 
 export interface ProcessResult {
@@ -195,22 +197,32 @@ async function run(deps: Deps, orgId: string): Promise<ProcessResult> {
   const pin = s["wa_register_pin"] || deps.randomPin();
   if (!s["wa_register_pin"]) await deps.setSettings(orgId, { wa_register_pin: pin });
 
+  const rawRegion = s["data_localization_region"]?.trim().toUpperCase() || deps.defaultDataLocalizationRegion?.trim().toUpperCase() || null;
+  const region = rawRegion && rawRegion !== "OFF" && rawRegion !== "DISABLED" && rawRegion !== "NONE" ? rawRegion : null;
+
   const reg = await meta(deps, `${phoneId}/register`, token, {
     method: "POST",
-    body: JSON.stringify({ messaging_product: "whatsapp", pin }),
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      pin,
+      ...(region ? { data_localization_region: region } : {}),
+    }),
   });
   await deps.audit({
     actorId: "system:auto-register",
     action: "whatsapp.auto_register",
     targetType: "organization",
     targetId: orgId,
-    metadata: { phoneNumberId: phoneId, result: reg.status !== null && reg.status < 400 ? "ok" : describe(reg) },
+    metadata: { phoneNumberId: phoneId, ...(region ? { dataLocalizationRegion: region } : {}), result: reg.status !== null && reg.status < 400 ? "ok" : describe(reg) },
   });
   if (reg.status === null || reg.status >= 400) return fail(reg, true);
 
   const after = await meta(deps, `${phoneId}?fields=status,platform_type`, token);
   if (after.status !== null && after.status < 400 && isRegistered(after.body as PhoneInfo)) {
-    await deps.setSettings(orgId, done("registered"));
+    await deps.setSettings(orgId, {
+      ...done("registered"),
+      ...(region ? { data_localization_status: "IN_COUNTRY_STORAGE_ENABLED", data_localization_region: region } : {}),
+    });
     return { outcome: "registered", nextDelayMs: null };
   }
   const newAttempts = attempts + 1;

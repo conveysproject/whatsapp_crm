@@ -143,7 +143,7 @@ export const publicApiMessagesRouter: FastifyPluginAsync = async (fastify) => {
           // Org-scoped by name only: language and status are resolved below so the 400 can say what exists.
           const rows = await fastify.prisma.template.findMany({
             where: { organizationId, name: c.name },
-            select: { id: true, name: true, language: true, status: true, components: true, parameterFormat: true },
+            select: { id: true, name: true, language: true, category: true, status: true, components: true, parameterFormat: true },
             take: 50,
           });
           const tpl = resolveTemplate(rows, c.name, c.language);
@@ -151,7 +151,14 @@ export const publicApiMessagesRouter: FastifyPluginAsync = async (fastify) => {
           templateIdForMessage = tpl.id;
           const stored = (tpl.components ?? []) as unknown[];
           const headerFormat = (stored as Array<{ type?: string; format?: string }>).find((s) => s.type?.toUpperCase() === "HEADER")?.format ?? null;
-          content = { kind: "template", name: c.name, language: c.language, components: toMetaTemplateComponents(c.components, headerFormat) };
+          const tplCategory = (tpl as { category?: string }).category;
+          content = {
+            kind: "template",
+            name: c.name,
+            language: c.language,
+            components: toMetaTemplateComponents(c.components, headerFormat),
+            ...(tplCategory === "marketing" ? { category: "marketing" } : {}),
+          };
           templateBody = renderTemplateForInbox(c.name, stored, c.components);
         } else if (c.kind === "interactive") {
           content = { kind: "interactive", interactive: toMetaInteractive(c.interactive) };

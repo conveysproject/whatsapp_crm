@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth/client";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
+import { deliveryErrorHint, extractErrorCode } from "@/lib/delivery-error";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { canAccessSub } from "@/lib/can";
 
@@ -16,7 +17,9 @@ interface Recipient {
   status: string;
   phoneNumber: string;
   sentAt?: string | null;
+  errorCode?: string | null;
   errorMessage?: string | null;
+  nextRetryAt?: string | null;
   contact: { firstName: string | null; lastName: string | null; phoneNumber: string } | null;
 }
 
@@ -174,25 +177,45 @@ export default function CampaignLogsPage(): JSX.Element {
                   ? [r.contact.firstName, r.contact.lastName].filter(Boolean).join(" ") || r.phoneNumber
                   : r.phoneNumber;
                 const initials = displayName.slice(0, 2).toUpperCase();
+                const errCode = r.status === "failed" ? extractErrorCode(r.errorCode ?? null, r.errorMessage) : null;
+                const hint = r.status === "failed" ? deliveryErrorHint(r.errorCode ?? null, r.errorMessage) : null;
                 return (
-                  <div key={r.id} className="flex items-center justify-between px-5 py-3.5 hover:bg-gray-50/60 transition-colors">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center text-xs font-bold shrink-0">
-                        {initials}
+                  <div key={r.id} className="px-5 py-3.5 hover:bg-gray-50/60 transition-colors">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center text-xs font-bold shrink-0">
+                          {initials}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-gray-900 truncate">{displayName}</p>
+                          <p className="text-xs text-gray-400 font-mono">+{r.contact?.phoneNumber ?? r.phoneNumber}</p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-gray-900 truncate">{displayName}</p>
-                        <p className="text-xs text-gray-400 font-mono">+{r.contact?.phoneNumber ?? r.phoneNumber}</p>
+                      <div className="flex items-center gap-3 shrink-0">
+                        {r.sentAt && (
+                          <span className="text-xs text-gray-400 hidden sm:block">
+                            {new Date(r.sentAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
+                          </span>
+                        )}
+                        {errCode && (
+                          <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200">
+                            {errCode}
+                          </span>
+                        )}
+                        <Badge variant={STATUS_BADGE[r.status] ?? "gray"}>{r.status}</Badge>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      {r.sentAt && (
-                        <span className="text-xs text-gray-400 hidden sm:block">
-                          {new Date(r.sentAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
-                        </span>
-                      )}
-                      <Badge variant={STATUS_BADGE[r.status] ?? "gray"}>{r.status}</Badge>
-                    </div>
+                    {r.status === "failed" && (r.errorMessage || hint || r.nextRetryAt) && (
+                      <div className="mt-2 ml-11 text-xs space-y-0.5">
+                        {r.errorMessage && <p className="text-red-600">{r.errorMessage}</p>}
+                        {hint && <p className="text-gray-600">{hint.detail}</p>}
+                        {r.nextRetryAt && (
+                          <p className="text-amber-700 font-medium">
+                            Auto-retry scheduled for {new Date(r.nextRetryAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}

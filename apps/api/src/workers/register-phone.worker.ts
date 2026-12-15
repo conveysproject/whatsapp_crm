@@ -1,6 +1,7 @@
 import { Queue, Worker } from "bullmq";
 import { prisma } from "../lib/prisma.js";
 import { redisConnection } from "../lib/queue.js";
+import { resolveDefaultDataLocalizationRegion } from "../lib/whatsapp.js";
 import {
   FIRST_CHECK_DELAY_MS,
   processOrg,
@@ -57,6 +58,7 @@ function buildDeps(): Deps {
     },
     now: () => new Date(),
     randomPin,
+    defaultDataLocalizationRegion: resolveDefaultDataLocalizationRegion(),
   };
 }
 

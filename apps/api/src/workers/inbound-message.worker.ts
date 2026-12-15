@@ -216,6 +216,14 @@ export const inboundWorker = new Worker<InboundMessageJob>(
       data: { lastMessageAt: messageDate, lastInboundAt: messageDate, unreadCount: { increment: 1 } },
     });
 
+    // Customer replied — opens a 24h service window (exempt from Meta 131049 cap), so lift any cooldown.
+    await prisma.contact
+      .updateMany({
+        where: { id: contact.id, marketingCooldownUntil: { not: null } },
+        data: { marketingCooldownUntil: null },
+      })
+      .catch(() => undefined);
+
     const refreshed = await prisma.conversation.findFirst({ where: { id: conversation.id } });
 
     // --- Automation Trigger (Welcome / OOO / Delayed Response) ---

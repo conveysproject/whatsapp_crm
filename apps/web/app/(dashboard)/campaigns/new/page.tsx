@@ -19,7 +19,7 @@ import { canViewBilling } from "@/lib/billing-page";
 
 const API_URL = process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000";
 
-interface Template { id: string; name: string; bodyText: string | null; language: string; status: string }
+interface Template { id: string; name: string; category?: string; bodyText: string | null; language: string; status: string }
 interface TemplateDetail { id: string; name: string; language: string; components: unknown[] }
 interface Group { id: string; title: string; _count: { contacts: number } }
 interface Segment { id: string; name: string }
@@ -57,6 +57,9 @@ export default function NewCampaignPage(): JSX.Element {
   const [mediaUrl, setMediaUrl] = useState("");
   const [cardMediaUrls, setCardMediaUrls] = useState<string[]>([]);
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+  const [respectCooldown, setRespectCooldown] = useState(true);
+  const [autoRetry131049, setAutoRetry131049] = useState(false);
+  const [ttlSeconds, setTtlSeconds] = useState<number | "">("");
 
   // Data fetching
   const { data: templates = [] } = useQuery<Template[]>({
@@ -178,6 +181,9 @@ export default function NewCampaignPage(): JSX.Element {
           cardMediaUrls: campaignType === "template" && carouselCardCount > 0 && cardMediaUrls.some(Boolean)
             ? cardMediaUrls
             : undefined,
+          respectCooldown,
+          autoRetry131049: campaignType === "template" ? autoRetry131049 : false,
+          ttlSeconds: campaignType === "template" && ttlSeconds !== "" ? ttlSeconds : undefined,
         }),
       });
 
@@ -507,6 +513,56 @@ export default function NewCampaignPage(): JSX.Element {
                     />
                   )}
                 </div>
+
+                {campaignType === "template" && (
+                  <div className="rounded-xl border border-gray-200 p-4 space-y-3 bg-white">
+                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                      Marketing Delivery &amp; 131049 Protection
+                    </p>
+                    <label className="flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={respectCooldown}
+                        onChange={(e) => setRespectCooldown(e.target.checked)}
+                        className="mt-0.5 rounded accent-brand-600"
+                      />
+                      <span className="text-xs text-gray-700 leading-relaxed">
+                        <strong className="block text-gray-900">Skip contacts in 24h Meta 131049 cooldown</strong>
+                        Avoids sending marketing templates to recipients who hit Meta&apos;s ecosystem cap in the last 24 hours.
+                      </span>
+                    </label>
+                    <label className="flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={autoRetry131049}
+                        onChange={(e) => setAutoRetry131049(e.target.checked)}
+                        className="mt-0.5 rounded accent-brand-600"
+                      />
+                      <span className="text-xs text-gray-700 leading-relaxed">
+                        <strong className="block text-gray-900">Auto-retry 131049 failures after 24 hours</strong>
+                        Automatically schedules up to 2 delayed retries (24h apart) for frequency-capped recipients. Avoid for flash sales.
+                      </span>
+                    </label>
+                    {(!selectedTemplate?.category || selectedTemplate.category.toLowerCase() === "marketing") && (
+                      <div className="pt-1">
+                        <label className="block text-xs font-medium text-gray-700 mb-1">
+                          Marketing Message Validity (TTL via MM Lite)
+                        </label>
+                        <select
+                          value={ttlSeconds}
+                          onChange={(e) => setTtlSeconds(e.target.value ? Number(e.target.value) : "")}
+                          className="w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+                        >
+                          <option value="">Default (Meta 30 days)</option>
+                          <option value={43200}>12 hours (flash offers)</option>
+                          <option value={86400}>24 hours</option>
+                          <option value={259200}>3 days</option>
+                          <option value={604800}>7 days</option>
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Summary card */}
                 <div className="rounded-xl border border-gray-200 bg-gray-50 divide-y divide-gray-200">

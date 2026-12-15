@@ -5,7 +5,7 @@ import type { WaInteractivePayload, WaTemplateComponent } from "../whatsapp.js";
 export type SendContentForWorker =
   | { kind: "text"; text: string }
   | { kind: "media"; mediaUrl: string; caption: string | null }
-  | { kind: "template"; name: string; language: string; components: WaTemplateComponent[] }
+  | { kind: "template"; name: string; language: string; components: WaTemplateComponent[]; category?: string }
   | { kind: "location"; latitude: string; longitude: string; name: string; address: string }
   | { kind: "interactive"; interactive: WaInteractivePayload };
 

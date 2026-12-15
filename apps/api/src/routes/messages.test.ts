@@ -41,6 +41,7 @@ vi.mock("../lib/whatsapp.js", () => ({
   sendMediaMessage: vi.fn().mockResolvedValue({ messageId: "wamid-media-456" }),
   sendInteractiveMessage: vi.fn().mockResolvedValue({ messageId: "wamid-int-789" }),
   sendTemplateMessage: vi.fn().mockResolvedValue({ messageId: "wamid-tpl-321" }),
+  sendMarketingTemplateMessage: vi.fn().mockResolvedValue({ messageId: "wamid-mm-321" }),
 }));
 
 vi.mock("../lib/trigger-dispatcher.js", () => ({

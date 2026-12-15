@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatDeliveryError, shortDeliveryError } from "./delivery-error";
+import { formatDeliveryError, shortDeliveryError, extractErrorCode, deliveryErrorHint } from "./delivery-error";
 
 const full = { code: 131049, title: "Healthy ecosystem", message: "Blocked", details: "engagement" };
 
@@ -25,5 +25,14 @@ describe("shortDeliveryError", () => {
   it("is empty without an error", () => {
     expect(shortDeliveryError(null)).toBe("");
     expect(shortDeliveryError({ code: null, title: null, message: null, details: null })).toBe("");
+  });
+});
+
+describe("deliveryErrorHint", () => {
+  it("returns actionable 131049 guidance from object or campaign errorMessage", () => {
+    expect(deliveryErrorHint(full)).toMatchObject({ code: "131049", isBillingExempt: true, waitHours: 24 });
+    expect(deliveryErrorHint(null, "Meta delivery failed (code 131049)")?.short).toMatch(/not billed/i);
+    expect(extractErrorCode("131049")).toBe("131049");
+    expect(deliveryErrorHint({ code: 999999, title: "Unknown", message: null, details: null })).toBeNull();
   });
 });

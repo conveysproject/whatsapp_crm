@@ -26,6 +26,7 @@ const mockAuth = { userId: "u-1", organizationId: "org-1", role: "admin" as cons
 
 vi.mock("../lib/whatsapp.js", () => ({
   sendTemplateMessage: vi.fn().mockResolvedValue({ messageId: "wamid-tpl-1" }),
+  sendMarketingTemplateMessage: vi.fn().mockResolvedValue({ messageId: "wamid-mm-1" }),
 }));
 
 async function buildApp(): Promise<FastifyInstance> {
