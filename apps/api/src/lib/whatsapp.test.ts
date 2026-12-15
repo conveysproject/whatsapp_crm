@@ -123,4 +123,81 @@ describe("India Local Storage (data_localization_region)", () => {
       data_localization_region: "IN",
     });
   });
+
+  it("rejects Coexistence numbers upfront with COEXISTENCE_UNSUPPORTED", async () => {
+    mockPrisma.vendorSetting.findMany.mockResolvedValue([
+      { key: "current_phone_number_id", value: "pn-1" },
+      { key: "whatsapp_access_token", value: "tok" },
+      { key: "whatsapp_token_type", value: "SYSTEM_USER" },
+    ]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ status: "CONNECTED", platform_type: "CLOUD_API", is_on_biz_app: true }) }),
+    );
+    await expect(configureLocalStorage("org-1", { region: "IN", pin: "123456" })).rejects.toMatchObject({
+      code: "COEXISTENCE_UNSUPPORTED",
+    });
+  });
+
+  it("maps Meta shared-account / partner-dependency /deregister errors to PARTNER_DEPENDENCY", async () => {
+    mockPrisma.vendorSetting.findMany.mockResolvedValue([
+      { key: "current_phone_number_id", value: "pn-1" },
+      { key: "whatsapp_access_token", value: "tok" },
+      { key: "whatsapp_token_type", value: "SYSTEM_USER" },
+      { key: "wa_register_pin", value: "123456" },
+    ]);
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ status: "CONNECTED", platform_type: "CLOUD_API", is_on_biz_app: false }) })
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 400,
+          json: async () => ({
+            error: {
+              message: "This phone number has shared account or integration dependencies. Disconnect the partner integration instead of deregistering the phone number.",
+              type: "OAuthException",
+              code: 200,
+            },
+          }),
+        }),
+    );
+    await expect(configureLocalStorage("org-1", { region: "IN" })).rejects.toMatchObject({
+      code: "PARTNER_DEPENDENCY",
+    });
+  });
+});
+
+describe("Marketing Messages onboarding error clarity", () => {
+  it("uses META_PARTNER_ACCESS_TOKEN when set and explains 131002 Invalid recipient type", async () => {
+    const prev = process.env["META_PARTNER_ACCESS_TOKEN"];
+    process.env["META_PARTNER_ACCESS_TOKEN"] = "partner-sys-tok";
+    try {
+      mockPrisma.vendorSetting.findMany.mockResolvedValue([
+        { key: "marketing_messages_onboarding_status", value: "ELIGIBLE" },
+        { key: "meta_business_id", value: "bm-client-1" },
+        { key: "whatsapp_business_account_id", value: "waba-1" },
+        { key: "whatsapp_access_token", value: "client-tok" },
+      ]);
+      mockPrisma.vendorSetting.upsert.mockResolvedValue({});
+      const fetchFn = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ marketing_messages_onboarding_status: "ELIGIBLE" }) })
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 400,
+          json: async () => ({ error: { message: "Invalid recipient type", code: 131002, error_subcode: 2494003 } }),
+        });
+      vi.stubGlobal("fetch", fetchFn);
+      const { requestMarketingMessagesOnboarding } = await import("./whatsapp.js");
+      await expect(requestMarketingMessagesOnboarding("org-1")).rejects.toMatchObject({
+        code: "MM_LITE_PARTNER_TOKEN_REQUIRED",
+      });
+      expect((fetchFn.mock.calls[1]![1] as { headers: Record<string, string> }).headers["Authorization"]).toBe("Bearer partner-sys-tok");
+    } finally {
+      if (prev === undefined) delete process.env["META_PARTNER_ACCESS_TOKEN"];
+      else process.env["META_PARTNER_ACCESS_TOKEN"] = prev;
+    }
+  });
 });

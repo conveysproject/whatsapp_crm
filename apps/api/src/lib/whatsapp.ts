@@ -55,13 +55,19 @@ export class WaApiError extends Error {
   }
 }
 
-async function waError(prefix: string, res: Response, target?: TokenTarget): Promise<WaApiError> {
-  const err = (await res.json().catch(() => ({}))) as { error?: { code?: number; error_subcode?: number } };
+type WaRawErrorPayload = { error?: { code?: number; error_subcode?: number; message?: string } };
+
+function waErrorFromBody(prefix: string, status: number, err: WaRawErrorPayload, target?: TokenTarget): WaApiError {
   const metaCode = err.error?.code ?? null;
-  if (target && isMetaTokenAuthError(res.status, metaCode)) {
-    void recordTokenAuthFailure(target, extractMetaAuthReason(res.status, err));
+  if (target && isMetaTokenAuthError(status, metaCode)) {
+    void recordTokenAuthFailure(target, extractMetaAuthReason(status, err));
   }
   return new WaApiError(`${prefix}: ${redactForLog(JSON.stringify(err))}`, metaCode, err.error?.error_subcode ?? null, normalizeMetaError(err));
+}
+
+async function waError(prefix: string, res: Response, target?: TokenTarget): Promise<WaApiError> {
+  const err = (await res.json().catch(() => ({}))) as WaRawErrorPayload;
+  return waErrorFromBody(prefix, res.status, err, target);
 }
 
 export async function sendTextMessage(
@@ -701,6 +707,7 @@ export interface LocalStorageConfig {
   region: string | null;
   phoneStatus: string | null;
   platformType: string | null;
+  isOnBizApp: boolean;
   hasStoredPin: boolean;
 }
 
@@ -718,7 +725,7 @@ export async function getLocalStorageConfig(organizationId: string): Promise<Loc
   }
   const [settingsRes, phoneRes] = await Promise.all([
     fetch(`${WA_BASE}/${phoneNumberId}/settings`, { headers: { Authorization: `Bearer ${accessToken}` } }),
-    fetch(`${WA_BASE}/${phoneNumberId}?fields=status,platform_type`, { headers: { Authorization: `Bearer ${accessToken}` } }),
+    fetch(`${WA_BASE}/${phoneNumberId}?fields=status,platform_type,is_on_biz_app`, { headers: { Authorization: `Bearer ${accessToken}` } }),
   ]);
   if (!settingsRes.ok) {
     throw await waError("Local storage settings fetch failed", settingsRes, { organizationId });
@@ -727,7 +734,7 @@ export async function getLocalStorageConfig(organizationId: string): Promise<Loc
     storage_configuration?: { status?: string; data_localization_region?: string };
   };
   const phoneInfo = phoneRes.ok
-    ? ((await phoneRes.json()) as { status?: string; platform_type?: string })
+    ? ((await phoneRes.json()) as { status?: string; platform_type?: string; is_on_biz_app?: boolean })
     : {};
   const status = body.storage_configuration?.status ?? "IN_COUNTRY_STORAGE_DISABLED";
   const region = body.storage_configuration?.data_localization_region ?? null;
@@ -750,6 +757,7 @@ export async function getLocalStorageConfig(organizationId: string): Promise<Loc
     region,
     phoneStatus: phoneInfo.status ?? map["phone_info_status"] ?? null,
     platformType: phoneInfo.platform_type ?? null,
+    isOnBizApp: phoneInfo.is_on_biz_app ?? (map["phone_info_is_on_biz_app"] === "true"),
     hasStoredPin: Boolean(map["wa_register_pin"]),
   };
 }
@@ -785,6 +793,13 @@ export async function configureLocalStorage(
     ? ((await phoneRes.json()) as { status?: string; platform_type?: string; is_on_biz_app?: boolean })
     : {};
   const isRegistered = phoneInfo.platform_type === "CLOUD_API" || phoneInfo.status === "CONNECTED";
+  if (phoneInfo.is_on_biz_app === true) {
+    const err = new Error(
+      "Meta does not support Cloud API Local Storage while WhatsApp Business App Coexistence is active. Disconnect Business Platform in the WhatsApp Business app (switch to standalone Cloud API) before enabling India (IN) storage.",
+    ) as Error & { code?: string };
+    err.code = "COEXISTENCE_UNSUPPORTED";
+    throw err;
+  }
   const pin = opts.pin?.trim() || map["wa_register_pin"]?.trim() || "";
 
   if (isRegistered && !/^\d{6}$/.test(pin)) {
@@ -800,7 +815,16 @@ export async function configureLocalStorage(
       body: JSON.stringify({}),
     });
     if (!deregRes.ok) {
-      throw await waError("Phone deregistration failed before updating local storage", deregRes, { organizationId });
+      const errBody = (await deregRes.json().catch(() => ({}))) as WaRawErrorPayload;
+      const errText = (errBody.error?.message ?? "").toLowerCase();
+      if (errText.includes("shared account or integration dependencies") || errText.includes("disconnect the partner integration")) {
+        const depErr = new Error(
+          "Meta blocked deregistration because this number has an active partner integration or Messaging Account dependency. Use an owning Business System User token (or remove the partner app under Meta Business Settings -> Connected Apps, apply India storage while unregistered, and reconnect), or register new numbers directly with India (IN) storage.",
+        ) as Error & { code?: string };
+        depErr.code = "PARTNER_DEPENDENCY";
+        throw depErr;
+      }
+      throw waErrorFromBody("Phone deregistration failed before updating local storage", deregRes.status, errBody, { organizationId });
     }
   }
 
@@ -1253,13 +1277,22 @@ export async function requestMarketingMessagesOnboarding(
   let requested = false;
   if (metaBusinessId && (current.onboardingStatus === "ELIGIBLE" || current.onboardingStatus === null)) {
     const solutionId = process.env["META_SOLUTION_ID"]?.trim();
+    const partnerToken = process.env["META_PARTNER_ACCESS_TOKEN"]?.trim() || process.env["WA_PARTNER_ACCESS_TOKEN"]?.trim() || accessToken;
     const res = await fetch(`${WA_BASE}/${metaBusinessId}/onboard_partners_to_mm_lite`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${partnerToken}`, "Content-Type": "application/json" },
       body: JSON.stringify(solutionId ? { solution_id: solutionId } : {}),
     });
     if (!res.ok) {
-      throw await waError("Marketing Messages onboarding request failed", res, { organizationId });
+      const errBody = (await res.json().catch(() => ({}))) as WaRawErrorPayload;
+      if (errBody.error?.code === 131002 || errBody.error?.error_subcode === 2494003) {
+        const mmErr = new Error(
+          "Meta rejected MM Lite onboarding (131002 Invalid recipient type): onboard_partners_to_mm_lite requires a Partner Business System User token (set META_PARTNER_ACCESS_TOKEN) or direct Quickstart terms acceptance in Meta App Dashboard -> WhatsApp -> Quickstart. CLOUD_API_FALLBACK stays active automatically.",
+        ) as Error & { code?: string };
+        mmErr.code = "MM_LITE_PARTNER_TOKEN_REQUIRED";
+        throw mmErr;
+      }
+      throw waErrorFromBody("Marketing Messages onboarding request failed", res.status, errBody, { organizationId });
     }
     requested = true;
   }

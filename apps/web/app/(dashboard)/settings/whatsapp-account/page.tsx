@@ -1191,12 +1191,14 @@ function MarketingMessagesCard() {
           </button>
         )}
       </div>
-      <div className="px-5 pb-3.5 text-xs text-gray-500 border-t border-gray-50 pt-2.5 space-y-1">
+      <div className="px-5 pb-3.5 text-xs text-gray-500 border-t border-gray-50 pt-2.5 space-y-2">
         <p>
           Meta status: <span className="font-mono text-gray-800">{onboardingStatus ?? "Fallback active (Cloud API)"}</span>
         </p>
         {enable.isError && (
-          <p className="text-red-600">{enable.error instanceof Error ? enable.error.message : "Failed to update status"}</p>
+          <p className="bg-red-50 border border-red-200 rounded-lg p-2.5 text-red-700 leading-relaxed">
+            {enable.error instanceof Error ? enable.error.message : "Failed to update status"}
+          </p>
         )}
       </div>
     </div>
@@ -1216,7 +1218,7 @@ function LocalStorageCard({ isConnected, brandName, onUpdated }: { isConnected: 
   });
 
   const cfg = (storageRes as {
-    data?: { status: string; region: string | null; phoneStatus: string | null; platformType: string | null; hasStoredPin: boolean };
+    data?: { status: string; region: string | null; phoneStatus: string | null; platformType: string | null; isOnBizApp?: boolean; hasStoredPin: boolean };
   } | undefined)?.data;
 
   const isIndiaEnabled = cfg?.status === "IN_COUNTRY_STORAGE_ENABLED" && cfg?.region === "IN";
@@ -1309,8 +1311,16 @@ function LocalStorageCard({ isConnected, brandName, onUpdated }: { isConnected: 
           </div>
         )}
 
+        {cfg?.isOnBizApp && !isIndiaEnabled && (
+          <p className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-amber-900 leading-relaxed">
+            This number uses WhatsApp Business App Coexistence. Meta requires switching to standalone Cloud API before India (IN) Local Storage can be enabled.
+          </p>
+        )}
+
         {applyIndiaStorage.isError && (
-          <p className="text-red-600">{applyIndiaStorage.error instanceof Error ? applyIndiaStorage.error.message : "Failed to update storage"}</p>
+          <p className="bg-red-50 border border-red-200 rounded-lg p-2.5 text-red-700 leading-relaxed">
+            {applyIndiaStorage.error instanceof Error ? applyIndiaStorage.error.message : "Failed to update storage"}
+          </p>
         )}
 
         <p className="text-[11px] text-gray-400 leading-relaxed">
@@ -1381,7 +1391,17 @@ function AdvancedSection() {
       fetch("/api/v1/whatsapp-account/app-webhook", { method: "DELETE" }).then((r) => r.json()),
   });
 
-  const subscriptions = (subData as { data?: { data?: Array<{ id: string; name?: string }> } } | undefined)?.data?.data ?? [];
+  const subscriptions = (
+    subData as {
+      data?: {
+        data?: Array<{
+          id?: string;
+          name?: string;
+          whatsapp_business_api_data?: { id?: string; name?: string; category?: string };
+        }>;
+      };
+    } | undefined
+  )?.data?.data ?? [];
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
@@ -1409,12 +1429,17 @@ function AdvancedSection() {
             </div>
             {subscriptions.length > 0 ? (
               <ul className="space-y-1">
-                {subscriptions.map((s) => (
-                  <li key={s.id} className="flex items-center gap-2 text-xs text-gray-600">
-                    <span className="w-1.5 h-1.5 bg-green-500 rounded-full" />
-                    {s.name ?? s.id}
-                  </li>
-                ))}
+                {subscriptions.map((s, idx) => {
+                  const appId = s.whatsapp_business_api_data?.id ?? s.id ?? String(idx);
+                  const appName = s.whatsapp_business_api_data?.name ?? s.name ?? appId;
+                  return (
+                    <li key={appId} className="flex items-center gap-2 text-xs text-gray-600">
+                      <span className="w-1.5 h-1.5 bg-green-500 rounded-full shrink-0" />
+                      <span>{appName}</span>
+                      {appId !== appName && <span className="font-mono text-[11px] text-gray-400">({appId})</span>}
+                    </li>
+                  );
+                })}
               </ul>
             ) : subData !== undefined ? (
               <p className="text-xs text-gray-400">No active subscriptions found.</p>

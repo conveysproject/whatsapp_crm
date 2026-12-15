@@ -215,8 +215,9 @@ export const vendorSettingsRouter: FastifyPluginAsync = async (fastify) => {
       });
       return reply.send({ data: { ...result, routingMode: "CLOUD_API_FALLBACK" } });
     } catch (err) {
+      const code = (err as { code?: string }).code ?? "META_API_ERROR";
       const msg = err instanceof Error ? err.message : "Meta API error";
-      return reply.status(400).send({ error: { code: "META_API_ERROR", message: msg } });
+      return reply.status(400).send({ error: { code, message: msg } });
     }
   });
 
