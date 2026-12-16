@@ -16,7 +16,9 @@ const m = vi.hoisted(() => ({
   verifyTurnstile: vi.fn(),
   verifyPhoneProof: vi.fn(),
   consumePhoneProof: vi.fn(),
+  sendMail: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("../../lib/mail.js", () => ({ sendMail: m.sendMail }));
 vi.mock("../limits.js", () => ({
   hitLimit: m.hitLimit,
   acquireCooldown: vi.fn().mockResolvedValue({ acquired: true }),
@@ -350,6 +352,16 @@ describe("auth signup/verify", () => {
     expect(m.consumePhoneProof).toHaveBeenCalledWith("ph_1");
     expect(m.createSession).toHaveBeenCalledWith(prisma, expect.objectContaining({ accountId: data.id, client: "mobile", typ: "user", ip: "9.9.9.9" }));
     expect(m.trustDevice).toHaveBeenCalledWith(prisma, data.id);
+    await vi.waitFor(() => {
+      expect(m.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: "info@conveys.in",
+          replyTo: "foo@x.com",
+          subject: expect.stringContaining("Acme"),
+          html: expect.stringContaining(PHONE),
+        }),
+      );
+    });
   });
 
   it("falls back to the email as full name when names are blank", async () => {

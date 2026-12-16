@@ -4,7 +4,8 @@ import { requireAccountSession } from "../account-auth.js";
 import { issueCode, verifyCodeById } from "../codes.js";
 import { sendCodeEmailToAccount } from "../brand-mail.js";
 import { newAccountId, normalizeEmail } from "../ids.js";
-import { hitLimit, isLocked } from "../limits.js";
+import { authClientIp, hitLimit, isLocked } from "../limits.js";
+import { notifySiteRegistration } from "../../lib/registration-alert.js";
 import { lockAccount } from "../account-lock.js";
 import { getOAuthProvider } from "../oauth/registry.js";
 import {
@@ -158,6 +159,19 @@ function flows(fastify: FastifyInstance, request: FastifyRequest, reply: Fastify
       request.log.warn({ reason: "oauth_create_conflict" }, "oauth account create hit an existing row");
       return reply.status(409).send({ ...FAILED(provider.label), intent: "signin" });
     }
+    notifySiteRegistration(
+      {
+        source: `${provider.label} OAuth Sign-Up (pending business setup)`,
+        userId: accountId,
+        email: input.email,
+        fullName: [name(input.firstName), name(input.lastName)].filter(Boolean).join(" ") || input.email,
+        emailVerified: true,
+        phoneVerified: false,
+        ipAddress: authClientIp(request),
+        userAgent: request.headers["user-agent"] ?? null,
+      },
+      fastify.log,
+    );
     return signIn(accountId, provider, redirectUrl);
   }
 

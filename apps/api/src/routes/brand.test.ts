@@ -15,6 +15,9 @@ vi.mock("../lib/r2.js", () => ({
 const mockCanBeParent = vi.fn();
 vi.mock("../lib/parent-orgs.js", () => ({ canBeParent: (...a: unknown[]) => mockCanBeParent(...a) }));
 
+const mockSendMail = vi.fn().mockResolvedValue(undefined);
+vi.mock("../lib/mail.js", () => ({ sendMail: mockSendMail }));
+
 const mockPrisma = {
   organization: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   adminAuditLog: { create: vi.fn().mockResolvedValue({}) },
@@ -835,6 +838,23 @@ describe("public brand route: server key", () => {
       expect(res.body).not.toContain(KEY);
       expect(JSON.stringify(res.headers)).not.toContain(KEY);
     }
+    await app.close();
+  });
+});
+
+describe("white-label Conveys alerts", () => {
+  it("alerts info@conveys.in when a brand requires approval or re-approval", async () => {
+    const app = await buildApp();
+    const res = await app.inject({ method: "PUT", url: "/v1/organizations/brand", payload: goodBody });
+    expect(res.statusCode).toBe(200);
+    await vi.waitFor(() => {
+      expect(mockSendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: "info@conveys.in",
+          subject: expect.stringContaining("[White-Label Approval Needed]"),
+        }),
+      );
+    });
     await app.close();
   });
 });

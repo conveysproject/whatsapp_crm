@@ -57,9 +57,7 @@ export default function PlatformConfigPage(): JSX.Element {
 
   const CONFIG_GROUPS: Record<string, string[]> = {
     "SMTP": ["smtp_host", "smtp_port", "smtp_username", "smtp_password", "smtp_from_name", "smtp_from_email"],
-    "Stripe": ["stripe_key", "stripe_secret", "stripe_webhook_secret"],
     "Razorpay": ["razorpay_key_id", "razorpay_key_secret", "razorpay_webhook_secret"],
-    "UPI": ["upi_id", "upi_merchant_name"],
     "Branding": ["platform_name", "platform_logo", "support_email"],
   };
 

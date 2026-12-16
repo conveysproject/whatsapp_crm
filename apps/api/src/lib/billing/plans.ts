@@ -7,6 +7,13 @@ export interface TierDefinition {
 }
 
 // Owner-approved PLACEHOLDER values (docs/prd-billing-phase1.md section 8). Edit here only.
+export const PLAN_LIMITS: Record<string, { contacts: number; messages: number }> = {
+  starter: { contacts: 500, messages: 1000 },
+  growth: { contacts: 5000, messages: 20000 },
+  scale: { contacts: 50000, messages: 200000 },
+  enterprise: { contacts: Infinity, messages: Infinity },
+};
+
 export const TIER_DEFINITIONS = {
   starter: {
     limits: { contacts: 500, campaigns: 5, chatbots: 1, flows: 3, custom_fields: 5, team_members: 2 },

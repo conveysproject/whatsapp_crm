@@ -6,7 +6,6 @@
 const PLATFORM_PREFIXES = ["/v1/admin", "/v1/super-admins"];
 const PLATFORM_ROUTES = [
   /^\/v1\/billing\/manual\/[^/]+\/(approve|reject)$/,
-  /^\/v1\/billing\/stripe\/setup-webhook$/,
 ];
 
 export function isPlatformOnlyPath(path: string): boolean {

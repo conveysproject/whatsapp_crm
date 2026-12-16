@@ -3,7 +3,7 @@ import { canAccessSub } from "../lib/permissions.js";
 import { uploadToR2 } from "../lib/r2.js";
 import { inspectMetaToken, upgradeAndDescribeToken } from "../lib/meta-token.js";
 import { onWhatsappConnected } from "../lib/register-phone-enqueue.js";
-import { sendMail } from "../lib/mail.js";
+import { lookupAlertContext, notifyConveysTeam } from "../lib/team-alert.js";
 import {
   getBusinessProfile,
   updateBusinessProfile,
@@ -38,23 +38,21 @@ const WA_SUBSCRIBED_FIELDS = [
 
 const WA_GRAPH = "https://graph.facebook.com/v25.0";
 
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
 function sendOnboardingAlert(
   logger: { warn: (obj: unknown, msg: string) => void },
   subject: string,
   rows: Array<[string, string]>,
 ): void {
-  const to = process.env["CONTACT_TO_EMAIL"]?.trim() || "info@conveys.in";
-  const html = rows
-    .filter(([, v]) => v.length > 0)
-    .map(([k, v]) => `<p><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</p>`)
-    .join("\n");
-  void sendMail({ to, fromName: "WBMSG Onboarding Alert", subject, html }).catch((err: unknown) => {
-    logger.warn({ err: err instanceof Error ? err.message : String(err) }, "[WA-ONBOARDING] team alert mail failed");
-  });
+  notifyConveysTeam(
+    {
+      fromName: "WBMSG Onboarding Alert",
+      title: subject,
+      subject,
+      rows,
+    },
+    logger,
+    "[WA-ONBOARDING] team alert mail failed",
+  );
 }
 
 function getApiPublicUrl(): string {
@@ -388,6 +386,21 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
         create: { organizationId, key: "last_connect_abort", value: JSON.stringify(payload), dataType: "json" },
         update: { value: JSON.stringify(payload) },
       }).catch(() => undefined);
+      void lookupAlertContext(fastify.prisma, organizationId, userId).then((ctx) => {
+        const orgLabel = ctx.orgName || organizationId;
+        sendOnboardingAlert(fastify.log, `[WhatsApp Connect Aborted] ${orgLabel} (${reason})`, [
+          ["Organization", orgLabel],
+          ["Organization ID", organizationId],
+          ["User", ctx.userName || userId],
+          ["User Email", ctx.userEmail],
+          ["Phone", ctx.userPhone || ctx.orgPhone],
+          ["Reason", reason],
+          ["Flow", flow ?? "onboarding"],
+          ["Step", step ?? ""],
+          ["Coexistence (SMB)", isSMB ? "Yes" : "No"],
+          ["Error", errorMessage ?? ""],
+        ]);
+      });
       return reply.send({ ok: true });
     }
   );
@@ -912,6 +925,25 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
     // Non-blocking: cache all Meta data so it's ready when the user sees the success screen
     void syncAllMetaData(organizationId).catch((e) => fastify.log.warn({ e }, "[WA-CONNECT] syncAllMetaData after connect failed (non-fatal)"));
     void onWhatsappConnected(fastify.prisma, organizationId);
+    void lookupAlertContext(fastify.prisma, organizationId, request.auth.userId).then((ctx) => {
+      const orgLabel = ctx.orgName || wabaName || organizationId;
+      sendOnboardingAlert(
+        fastify.log,
+        `[WhatsApp Connected] ${orgLabel}${displayPhoneNumber ? ` (${displayPhoneNumber})` : ""}`,
+        [
+          ["Organization", orgLabel],
+          ["Organization ID", organizationId],
+          ["Connected By", ctx.userName || request.auth.userId],
+          ["User Email", ctx.userEmail],
+          ["WABA Name", wabaName],
+          ["WABA ID", wabaId],
+          ["Phone Number", displayPhoneNumber ?? ""],
+          ["Phone Number ID", phoneNumberId],
+          ["Meta Business ID", bodyBusinessId ?? ""],
+          ["India Storage Enabled", registeredWithRegion || "No"],
+        ],
+      );
+    });
 
     return reply.send({ data: responseData });
   });
@@ -1000,6 +1032,23 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
     // Non-blocking: cache all Meta data so it's ready when the user sees the success screen
     void syncAllMetaData(organizationId).catch(() => undefined);
     void onWhatsappConnected(fastify.prisma, organizationId);
+    void lookupAlertContext(fastify.prisma, organizationId, request.auth.userId).then((ctx) => {
+      const orgLabel = ctx.orgName || wabaName || organizationId;
+      sendOnboardingAlert(
+        fastify.log,
+        `[WhatsApp Connected (Manual)] ${orgLabel}${displayPhoneNumber ? ` (${displayPhoneNumber})` : ""}`,
+        [
+          ["Organization", orgLabel],
+          ["Organization ID", organizationId],
+          ["Connected By", ctx.userName || request.auth.userId],
+          ["User Email", ctx.userEmail],
+          ["WABA Name", wabaName],
+          ["WABA ID", wabaId],
+          ["Phone Number", displayPhoneNumber ?? ""],
+          ["Phone Number ID", phoneNumberId],
+        ],
+      );
+    });
 
     return reply.send({ data: { wabaId, wabaName, phoneNumberId: phoneNumberId || null, displayPhoneNumber } });
   });
@@ -1181,6 +1230,24 @@ export const whatsappAccountRouter: FastifyPluginAsync = async (fastify) => {
         data: { wabaAccessToken: null, whatsappBusinessAccountId: null, phoneNumberId: null },
       }),
     ]);
+
+    void lookupAlertContext(fastify.prisma, organizationId, request.auth.userId).then((ctx) => {
+      const orgLabel = ctx.orgName || organizationId;
+      sendOnboardingAlert(
+        fastify.log,
+        `[WhatsApp Disconnected] ${orgLabel}${clearedPhoneNumber ? ` (${clearedPhoneNumber})` : ""}`,
+        [
+          ["Organization", orgLabel],
+          ["Organization ID", organizationId],
+          ["Disconnected By", ctx.userName || request.auth.userId],
+          ["User Email", ctx.userEmail],
+          ["Cleared WABA ID", clearedWabaId ?? ""],
+          ["Cleared Phone", clearedPhoneNumber ?? ""],
+          ["Cleared Phone ID", clearedPhoneNumberId ?? ""],
+          ["Webhook Was Connected", webhookWasConnected ? "Yes" : "No"],
+        ],
+      );
+    });
 
     return reply.send({
       data: {

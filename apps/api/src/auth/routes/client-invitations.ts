@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { createWorkspace } from "../../lib/create-workspace.js";
+import { notifySiteRegistration } from "../../lib/registration-alert.js";
 import { canBeParent, linkChild, ParentLinkError } from "../../lib/parent-orgs.js";
 import { trustDevice } from "../devices.js";
 import { newAccountId, normalizeEmail } from "../ids.js";
@@ -128,6 +129,25 @@ export const clientInvitationAcceptRoutes: FastifyPluginAsync = async (fastify) 
         if (isUniqueViolation(err)) return reply.status(409).send(ACCOUNT_EXISTS);
         throw err;
       }
+
+      notifySiteRegistration(
+        {
+          source: `Client Invitation Sign-Up (${client})`,
+          userId: id,
+          email,
+          fullName: `${firstName} ${lastName}`,
+          mobileNumber: mobileNumber ?? null,
+          emailVerified: true,
+          role: "admin",
+          organizationId,
+          parentOrganizationId: invitation.parentOrganizationId,
+          business: { companyName: organizationName },
+          ipAddress: authClientIp(request),
+          userAgent: request.headers["user-agent"] ?? null,
+          registeredAt: now,
+        },
+        fastify.log,
+      );
 
       const session = await createSession(db, {
         accountId: id,

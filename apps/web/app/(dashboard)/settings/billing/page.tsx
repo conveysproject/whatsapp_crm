@@ -11,7 +11,6 @@ const API_URL = process.env["NEXT_PUBLIC_API_URL"] ?? "http://localhost:4000";
 
 interface SubscriptionData {
   planTier: string;
-  stripe: { id: string; status: string; currentPeriodEnd: string } | null;
   manual: { id: string; status: string; charges: string; chargesFrequency: string; expiresAt: string | null } | null;
 }
 

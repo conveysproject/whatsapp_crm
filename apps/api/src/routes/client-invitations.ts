@@ -4,6 +4,9 @@ import { prisma } from "../lib/prisma.js";
 import { canAccess } from "../lib/permissions.js";
 import { canBeParent, linkChild, ParentLinkError } from "../lib/parent-orgs.js";
 import { createWorkspace } from "../lib/create-workspace.js";
+import { notifySiteRegistration } from "../lib/registration-alert.js";
+import { lookupAlertContext, notifyConveysTeam } from "../lib/team-alert.js";
+import { authClientIp } from "../auth/limits.js";
 import { verifyBearer } from "../auth/identity.js";
 import { normalizeEmail } from "../auth/ids.js";
 import { isEmailConfigured } from "../lib/mail.js";
@@ -234,6 +237,23 @@ export const clientInvitationRoutes: FastifyPluginAsync = async (fastify) => {
           if (claimed.count !== 1) throw new InvitationGone();
           return childId;
         });
+        notifySiteRegistration(
+          {
+            source: "Client Invitation Workspace Setup",
+            userId,
+            email: normalizeEmail(account.email),
+            fullName,
+            mobileNumber: mobileNumber ?? null,
+            emailVerified: true,
+            role: "admin",
+            organizationId,
+            parentOrganizationId: invitation.parentOrganizationId,
+            business: { companyName: organizationName },
+            ipAddress: authClientIp(request),
+            userAgent: request.headers["user-agent"] ?? null,
+          },
+          fastify.log,
+        );
         return reply.status(201).send({ data: { organizationId } });
       } catch (err) {
         if (err instanceof InvitationGone) return invalid();
@@ -317,6 +337,33 @@ export const clientInvitationRoutes: FastifyPluginAsync = async (fastify) => {
             data: { status: "accepted", acceptedOrgId: member.organizationId },
           });
           if (claimed.count !== 1) throw new InvitationGone();
+        });
+        void Promise.all([
+          lookupAlertContext(prisma, member.organizationId, userId),
+          lookupAlertContext(prisma, invitation.parentOrganizationId),
+        ]).then(([childCtx, parentCtx]) => {
+          const childLabel = childCtx.orgName || member.organizationId;
+          const parentLabel = parentCtx.orgName || invitation.parentOrganizationId;
+          notifyConveysTeam(
+            {
+              fromName: "WBMSG Partner Alert",
+              replyTo: account.email || undefined,
+              title: "Existing Client Organization Linked to Parent",
+              subject: `[Client Org Linked] ${childLabel} → ${parentLabel}`,
+              rows: [
+                ["Client Organization", childLabel],
+                ["Client Organization ID", member.organizationId],
+                ["Parent Organization", parentLabel],
+                ["Parent Organization ID", invitation.parentOrganizationId],
+                ["Confirmed By", childCtx.userName || userId],
+                ["User Email", account.email],
+                ["User Phone", childCtx.userPhone],
+                ["IP Address", authClientIp(request)],
+              ],
+            },
+            fastify.log,
+            "[CLIENT-INVITE] link-existing alert failed",
+          );
         });
         return reply.send({ data: { organizationId: member.organizationId } });
       } catch (err) {

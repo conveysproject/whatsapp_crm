@@ -43,7 +43,7 @@ export default function PrivacyPage(): JSX.Element {
       <p>We share information only with providers that help us run WBMSG, under appropriate confidentiality and security terms, and when the law requires:</p>
       <ul>
         <li>Meta, to send and receive WhatsApp messages;</li>
-        <li>Razorpay and Stripe, to process payments;</li>
+        <li>Razorpay, to process payments;</li>
         <li>cloud hosting, database, email and error-monitoring providers.</li>
       </ul>
 

@@ -14,7 +14,6 @@ import { alertText, formatCount, formatInr, formatUsd, formatMinor, cycleStartLa
 
 interface SubscriptionData {
   planTier: string;
-  stripe: { id: string; status: string; currentPeriodEnd: string } | null;
   manual: { id: string; status: string; charges: string; chargesFrequency: string; expiresAt: string | null } | null;
 }
 
@@ -51,18 +50,6 @@ export function BillingClient({ messageUsage, subscription, transactions }: Prop
     a.download = `wbmsg-statement-${cycle}.pdf`;
     a.click();
     URL.revokeObjectURL(url);
-  }
-
-  async function openPortal() {
-    const token = await getToken();
-    const res = await fetch(`${API_URL}/v1/billing/portal`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token ?? ""}` },
-    });
-    if (res.ok) {
-      const json = await res.json() as { data: { url: string } };
-      window.location.href = json.data.url;
-    }
   }
 
   return (
@@ -164,28 +151,13 @@ export function BillingClient({ messageUsage, subscription, transactions }: Prop
         {" "}· Questions about billing? <a href="mailto:info@conveys.in" className="text-green-700 hover:underline">info@conveys.in</a>
       </p>
 
-      {(subscription?.stripe || subscription?.manual) && (
+      {subscription?.manual && (
         <section className="bg-white rounded-xl border border-gray-200 p-6">
           <h2 className="font-medium text-gray-800 mb-2">Your subscription</h2>
-          {subscription.stripe && (
-            <p className="text-sm text-gray-600">
-              Renews {new Date(subscription.stripe.currentPeriodEnd).toLocaleDateString(undefined, { dateStyle: "medium" })} · Status: {subscription.stripe.status}
-            </p>
-          )}
-          {subscription.manual && (
-            <p className="text-sm text-gray-600">
-              Manual subscription · {subscription.manual.chargesFrequency} · Status: {subscription.manual.status}
-              {subscription.manual.expiresAt ? ` · Expires: ${new Date(subscription.manual.expiresAt).toLocaleDateString(undefined, { dateStyle: "medium" })}` : ""}
-            </p>
-          )}
-          {subscription.stripe && (
-            <button
-              onClick={() => { void openPortal(); }}
-              className="mt-4 text-sm border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50"
-            >
-              Open Billing Portal
-            </button>
-          )}
+          <p className="text-sm text-gray-600">
+            Manual subscription · {subscription.manual.chargesFrequency} · Status: {subscription.manual.status}
+            {subscription.manual.expiresAt ? ` · Expires: ${new Date(subscription.manual.expiresAt).toLocaleDateString(undefined, { dateStyle: "medium" })}` : ""}
+          </p>
         </section>
       )}
 

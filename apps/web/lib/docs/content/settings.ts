@@ -357,12 +357,10 @@ export const settings: DocCategory = {
           ],
         },
         {
-          heading: "Subscription Management",
+          heading: "Statements & Payment Links",
           paragraphs: [
-            "WBMSG uses Stripe for subscription billing.",
-            "The billing page shows your subscription status and current period end date.",
-            "Click Manage Subscription to open the Stripe portal where you can update payment methods, download invoices, and cancel.",
-            "Invoice history is listed on the billing page.",
+            "WBMSG uses Razorpay for statement and subscription payments (supporting UPI, cards, and netbanking).",
+            "Each monthly statement appears in Settings > Billing and includes a secure Razorpay payment link, due date, and downloadable PDF invoice.",
           ],
         },
         {

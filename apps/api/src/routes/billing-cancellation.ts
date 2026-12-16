@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { canAccessSub } from "../lib/permissions.js";
 import { requestCancellation, viewOf, withdrawCancellation } from "../lib/billing/cancellation.js";
+import { lookupAlertContext, notifyConveysTeam } from "../lib/team-alert.js";
 
 const FORBIDDEN = { error: { code: "FORBIDDEN", message: "settings_billing permission required" } };
 
@@ -28,10 +29,30 @@ export const billingCancellationRouter: FastifyPluginAsync = async (fastify) => 
   });
 
   fastify.post("/billing/cancellation/withdraw", async (request, reply) => {
-    const { organizationId, role, permissions } = request.auth;
+    const { organizationId, userId, role, permissions } = request.auth;
     if (!canAccessSub(role, permissions, "settings_access", "settings_billing")) return reply.status(403).send(FORBIDDEN);
     const ok = await withdrawCancellation(fastify.prisma, organizationId);
     if (!ok) return reply.status(409).send({ error: { code: "NOTHING_TO_WITHDRAW", message: "There is no open request to withdraw" } });
+    void lookupAlertContext(fastify.prisma, organizationId, userId).then((ctx) => {
+      const orgLabel = ctx.orgName || organizationId;
+      notifyConveysTeam(
+        {
+          channel: "billing",
+          fromName: "WBMSG Billing Alert",
+          replyTo: ctx.userEmail || undefined,
+          title: "Account Cancellation Request Withdrawn",
+          subject: `[Cancellation Withdrawn] ${orgLabel}`,
+          rows: [
+            ["Organization", orgLabel],
+            ["Organization ID", organizationId],
+            ["Withdrawn By", ctx.userName || userId],
+            ["User Email", ctx.userEmail],
+          ],
+        },
+        fastify.log,
+        "[BILLING] cancellation withdraw alert failed",
+      );
+    });
     return reply.send({ data: { status: "withdrawn" } });
   });
 };

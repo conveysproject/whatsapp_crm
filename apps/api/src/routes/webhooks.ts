@@ -11,6 +11,7 @@ import { fromMetaTemplateStatus } from "../lib/template-status.js";
 import { normalizeMetaError, formatMetaError, redactForLog, shortWamid } from "../lib/meta-error.js";
 import { extractMetaPricing } from "../lib/billing/meta-pricing.js";
 import { loadCountRules, shouldCount } from "../lib/billing/count-rules.js";
+import { lookupAlertContext, notifyConveysTeam, shouldSendCooldownAlert } from "../lib/team-alert.js";
 
 interface WaMediaObject {
   id: string;
@@ -125,7 +126,13 @@ export const webhooksRouter: FastifyPluginAsync = async (fastify) => {
       for (const entry of request.body.entry) {
         for (const change of entry.changes) {
           if (change.field === "message_template_status_update") {
-            const { message_template_id, event } = change.value as unknown as { message_template_id: string; event: string };
+            const val = change.value as unknown as {
+              message_template_id: string;
+              message_template_name?: string;
+              event: string;
+              reason?: string;
+            };
+            const { message_template_id, event } = val;
             // An event we do not recognise keeps the current status (it used to be forced to "pending", which hid paused/disabled templates).
             const status = fromMetaTemplateStatus(event);
             if (status) {
@@ -133,6 +140,79 @@ export const webhooksRouter: FastifyPluginAsync = async (fastify) => {
                 where: { metaTemplateId: message_template_id },
                 data: { status },
               });
+            }
+            if (status && (status === "rejected" || status === "paused" || status === "disabled" || status === "flagged" || status === "limit_exceeded")) {
+              if (shouldSendCooldownAlert(`tpl-status:${message_template_id}:${event}`, 300_000)) {
+                void (async () => {
+                  const org = typeof fastify.prisma.organization?.findFirst === "function"
+                    ? await Promise.resolve(
+                        fastify.prisma.organization.findFirst({ where: { whatsappBusinessAccountId: entry.id }, select: { id: true, name: true } }),
+                      ).catch(() => null)
+                    : null;
+                  const ctx = org?.id ? await lookupAlertContext(fastify.prisma, org.id) : null;
+                  notifyConveysTeam(
+                    {
+                      fromName: "WBMSG Meta Alert",
+                      title: `WhatsApp Template ${event.toUpperCase()}`,
+                      subject: `[Template ${event.toUpperCase()}] ${val.message_template_name || message_template_id}`,
+                      rows: [
+                        ["Organization", org?.name || ctx?.orgName || entry.id],
+                        ["Organization ID", org?.id],
+                        ["WABA ID", entry.id],
+                        ["Admin Emails", ctx?.adminEmails],
+                        ["Template Name", val.message_template_name],
+                        ["Template ID", message_template_id],
+                        ["Event", event],
+                        ["Reason", val.reason],
+                      ],
+                    },
+                    fastify.log,
+                    "[WEBHOOK] template status alert failed",
+                  );
+                })();
+              }
+            }
+            continue;
+          }
+
+          if (
+            change.field === "account_update" ||
+            change.field === "phone_number_quality_update" ||
+            change.field === "phone_number_name_update" ||
+            change.field === "message_template_quality_update"
+          ) {
+            const rawVal = change.value as unknown as Record<string, unknown>;
+            const summary = redactForLog(JSON.stringify(rawVal)).slice(0, 1200);
+            if (shouldSendCooldownAlert(`waba-event:${entry.id}:${change.field}:${summary}`, 300_000)) {
+              void (async () => {
+                const org = typeof fastify.prisma.organization?.findFirst === "function"
+                  ? await Promise.resolve(
+                      fastify.prisma.organization.findFirst({ where: { whatsappBusinessAccountId: entry.id }, select: { id: true, name: true } }),
+                    ).catch(() => null)
+                  : null;
+                const ctx = org?.id ? await lookupAlertContext(fastify.prisma, org.id) : null;
+                const orgLabel = org?.name || ctx?.orgName || entry.id;
+                notifyConveysTeam(
+                  {
+                    fromName: "WBMSG Meta Alert",
+                    title: `Meta Webhook Alert: ${change.field}`,
+                    subject: `[Meta ${change.field}] ${orgLabel}`,
+                    rows: [
+                      ["Organization", orgLabel],
+                      ["Organization ID", org?.id],
+                      ["WABA ID", entry.id],
+                      ["Admin Emails", ctx?.adminEmails],
+                      ["Field", change.field],
+                      ["Event", typeof rawVal["event"] === "string" ? rawVal["event"] : ""],
+                      ["Decision", typeof rawVal["decision"] === "string" ? rawVal["decision"] : ""],
+                      ["Rejection Reason", typeof rawVal["rejection_reason"] === "string" ? rawVal["rejection_reason"] : ""],
+                      ["Details", summary],
+                    ],
+                  },
+                  fastify.log,
+                  "[WEBHOOK] WABA event alert failed",
+                );
+              })();
             }
             continue;
           }
@@ -397,6 +477,24 @@ export const webhooksRouter: FastifyPluginAsync = async (fastify) => {
 
             if (!org) {
               console.log(`[webhook] DROP wamid=...${shortWamid(msg.id)} — no org for phone_number_id=${phone_number_id}`);
+              if (shouldSendCooldownAlert(`unmatched-phone:${phone_number_id}`, 6 * 3_600_000)) {
+                notifyConveysTeam(
+                  {
+                    fromName: "WBMSG Webhook Alert",
+                    title: "Unmatched WhatsApp Inbound Message Dropped",
+                    subject: `[Unmatched Webhook] phone_number_id=${phone_number_id}`,
+                    rows: [
+                      ["WABA Entry ID", entry.id],
+                      ["Phone Number ID", phone_number_id],
+                      ["Message Type", msg.type],
+                      ["WAMID Tail", shortWamid(msg.id)],
+                      ["Action Needed", "No active organization matches this phone_number_id"],
+                    ],
+                  },
+                  fastify.log,
+                  "[WEBHOOK] unmatched number alert failed",
+                );
+              }
               continue;
             }
 

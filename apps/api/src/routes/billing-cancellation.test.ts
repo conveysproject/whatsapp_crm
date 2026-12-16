@@ -3,15 +3,16 @@ import Fastify, { type FastifyInstance } from "fastify";
 import type { PrismaClient } from "@prisma/client";
 import type * as CancellationModule from "../lib/billing/cancellation.js";
 
-const { requestCancellation, withdrawCancellation, approveCancellation, reopenAccount } = vi.hoisted(() => ({
+const { requestCancellation, withdrawCancellation, approveCancellation, reopenAccount, mockSendMail } = vi.hoisted(() => ({
   requestCancellation: vi.fn(), withdrawCancellation: vi.fn(), approveCancellation: vi.fn(), reopenAccount: vi.fn(),
+  mockSendMail: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("../lib/billing/cancellation.js", async (orig) => ({
   ...(await orig<typeof CancellationModule>()),
   requestCancellation, withdrawCancellation, approveCancellation, reopenAccount,
 }));
 vi.mock("../lib/prisma.js", () => ({ prisma: {} }));
-vi.mock("../lib/mail.js", () => ({ sendMail: vi.fn() }));
+vi.mock("../lib/mail.js", () => ({ sendMail: mockSendMail }));
 
 const cancelFindUnique = vi.fn();
 const cancelFindMany = vi.fn();
@@ -76,11 +77,19 @@ describe("customer cancellation routes", () => {
     expect((await app.inject({ method: "POST", url: "/v1/billing/cancellation", payload: { confirm: true } })).statusCode).toBe(409);
     await app.close();
   });
-  it("withdraws an open request and refuses when there is none", async () => {
+  it("withdraws an open request, notifies Conveys, and refuses when there is none", async () => {
     withdrawCancellation.mockResolvedValue(true);
     const app = await build("admin", "customer", "org-7");
     expect((await app.inject({ method: "POST", url: "/v1/billing/cancellation/withdraw" })).statusCode).toBe(200);
     expect(withdrawCancellation).toHaveBeenCalledWith(mockPrisma, "org-7");
+    await vi.waitFor(() => {
+      expect(mockSendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: "info@conveys.in",
+          subject: expect.stringContaining("[Cancellation Withdrawn]"),
+        }),
+      );
+    });
     withdrawCancellation.mockResolvedValue(false);
     expect((await app.inject({ method: "POST", url: "/v1/billing/cancellation/withdraw" })).statusCode).toBe(409);
     await app.close();

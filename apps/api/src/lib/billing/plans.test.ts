@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { TIER_DEFINITIONS, isKnownTier, tierLimit, tierFeature } from "./plans.js";
-import { PLAN_LIMITS } from "../stripe.js";
+import { TIER_DEFINITIONS, PLAN_LIMITS, isKnownTier, tierLimit, tierFeature } from "./plans.js";
 
 describe("tier table", () => {
   it("contacts limits match the advertised PLAN_LIMITS (starter/growth/scale)", () => {

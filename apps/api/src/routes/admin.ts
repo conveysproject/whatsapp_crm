@@ -6,7 +6,7 @@ import { writeAdminAudit } from "../lib/audit.js";
 import { sendMail, isEmailConfigured } from "../lib/mail.js";
 
 const SENSITIVE_CONFIG_KEYS = new Set([
-  "smtp_password", "stripe_secret", "stripe_webhook_secret",
+  "smtp_password",
   "razorpay_key_secret", "razorpay_webhook_secret",
 ]);
 
@@ -101,7 +101,7 @@ export const adminRouter: FastifyPluginAsync = async (fastify) => {
       planTier: "starter" | "growth" | "scale" | "enterprise";
       charges: number;
       chargesFrequency: string;
-      gateway: "stripe" | "razorpay" | "upi" | "bank_transfer" | "cash" | "other";
+      gateway: "razorpay" | "bank_transfer" | "cash" | "other";
       durationDays?: number;
     };
   }>(
@@ -116,7 +116,7 @@ export const adminRouter: FastifyPluginAsync = async (fastify) => {
             planTier:         { type: "string", enum: ["starter", "growth", "scale", "enterprise"] },
             charges:          { type: "number", minimum: 0 },
             chargesFrequency: { type: "string", minLength: 1, maxLength: 50 },
-            gateway:          { type: "string", enum: ["stripe", "razorpay", "upi", "bank_transfer", "cash", "other"] },
+            gateway:          { type: "string", enum: ["razorpay", "bank_transfer", "cash", "other"] },
             durationDays:     { type: "number", minimum: 1, maximum: 3650 },
           },
           additionalProperties: false,

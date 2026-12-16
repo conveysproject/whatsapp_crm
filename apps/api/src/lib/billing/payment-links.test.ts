@@ -99,7 +99,7 @@ describe("cancelStatementPaymentLink", () => {
     await cancelStatementPaymentLink("razorpay", "plink_1");
     expect(rzpCancel).toHaveBeenCalledWith("plink_1");
     rzpCancel.mockClear();
-    await cancelStatementPaymentLink("stripe", "plink_s");
+    await cancelStatementPaymentLink("other", "plink_o");
     expect(rzpCancel).not.toHaveBeenCalled();
   });
   it("does nothing without a provider and link", async () => {

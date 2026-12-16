@@ -22,8 +22,8 @@ vi.mock("../lib/whatsapp.js", () => ({
 }));
 
 const mockPrisma = {
-  vendorSetting: { upsert: vi.fn(), findFirst: vi.fn() },
-  organization: { update: vi.fn() },
+  vendorSetting: { upsert: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
+  organization: { update: vi.fn(), findUnique: vi.fn() },
 };
 
 const mockAuth = { userId: "user-1", organizationId: "org-1", role: "admin" as const, permissions: {}, teamId: null as string | null, teamRole: null as "lead" | "member" | null };
@@ -491,7 +491,7 @@ describe("Onboarding abort telemetry & assisted setup routes", () => {
   beforeEach(async () => { vi.resetModules(); vi.clearAllMocks(); app = await buildApp(); });
   afterEach(async () => { await app.close(); });
 
-  it("POST /v1/whatsapp-account/connect-abort stores last abort step in vendorSetting", async () => {
+  it("POST /v1/whatsapp-account/connect-abort stores last abort step in vendorSetting and emails Conveys", async () => {
     mockPrisma.vendorSetting.upsert.mockResolvedValue({});
     const res = await app.inject({
       method: "POST",
@@ -505,6 +505,35 @@ describe("Onboarding abort telemetry & assisted setup routes", () => {
         where: { organizationId_key: { organizationId: "org-1", key: "last_connect_abort" } },
       }),
     );
+    await vi.waitFor(() => {
+      expect(mockSendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: "info@conveys.in",
+          subject: expect.stringContaining("[WhatsApp Connect Aborted]"),
+        }),
+      );
+    });
+  });
+
+  it("POST /v1/whatsapp-account/disconnect-account clears settings and notifies Conveys", async () => {
+    mockPrisma.vendorSetting.findMany.mockResolvedValue([
+      { key: "whatsapp_business_account_id", value: "waba-1" },
+      { key: "current_phone_number_number", value: "+919000000001" },
+    ]);
+    mockPrisma.vendorSetting.deleteMany.mockResolvedValue({ count: 2 });
+    mockPrisma.organization.findUnique.mockResolvedValue({ name: "Acme", phone: "+919000000001", whatsappBusinessAccountId: "waba-1", phoneNumberId: "pn-1", wabaAccessToken: "tok" });
+    mockPrisma.organization.update.mockResolvedValue({});
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ success: true }), { status: 200 }));
+    const res = await app.inject({ method: "POST", url: "/v1/whatsapp-account/disconnect-account" });
+    expect(res.statusCode).toBe(200);
+    await vi.waitFor(() => {
+      expect(mockSendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: "info@conveys.in",
+          subject: expect.stringContaining("[WhatsApp Disconnected]"),
+        }),
+      );
+    });
   });
 
   it("POST /v1/whatsapp-account/assisted-setup persists request and emails onboarding alert", async () => {

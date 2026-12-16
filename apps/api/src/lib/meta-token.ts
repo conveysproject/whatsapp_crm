@@ -1,5 +1,6 @@
 import { formatMetaError, normalizeMetaError, redactForLog, type MetaDeliveryError } from "./meta-error.js";
 import { prisma } from "./prisma.js";
+import { lookupAlertContext, notifyConveysTeam, shouldSendCooldownAlert } from "./team-alert.js";
 
 const WA_GRAPH = "https://graph.facebook.com/v25.0";
 const SHORT_LIVED_THRESHOLD_SEC = 45 * 86_400; // < 45 days triggers long-lived fb_exchange_token
@@ -194,15 +195,43 @@ async function upsertSetting(organizationId: string, key: string, value: string,
  * Best-effort persistence when Meta returns HTTP 401 or Graph error 190 (`OAuthException`).
  * Surfaces `whatsapp_access_token_expired = "1"` + sanitized error message in dashboard & health checks.
  */
+const TOKEN_ALERT_COOLDOWN_MS = 6 * 3_600 * 1000;
+
 export async function recordTokenAuthFailure(target: TokenTarget, reason?: string | null): Promise<void> {
   try {
     const orgId = await resolveOrganizationId(target);
     if (!orgId) return;
     const cleanReason = reason ? redactForLog(reason).slice(0, 500) : "Meta access token expired or was invalidated.";
+    const prevExpired = typeof prisma.vendorSetting?.findFirst === "function"
+      ? await Promise.resolve(
+          prisma.vendorSetting.findFirst({ where: { organizationId: orgId, key: "whatsapp_access_token_expired" }, select: { value: true } }),
+        ).catch(() => null)
+      : null;
+    const wasAlreadyExpired = prevExpired?.value === "1";
+
     await Promise.all([
       upsertSetting(orgId, "whatsapp_access_token_expired", "1", "boolean"),
       upsertSetting(orgId, "whatsapp_token_error", cleanReason, "string"),
     ]);
+
+    if (!wasAlreadyExpired && shouldSendCooldownAlert(`meta-token-expired:${orgId}`, TOKEN_ALERT_COOLDOWN_MS)) {
+      void lookupAlertContext(prisma, orgId).then((ctx) => {
+        const orgLabel = ctx.orgName || orgId;
+        notifyConveysTeam({
+          fromName: "WBMSG WhatsApp Health Alert",
+          title: "Meta WhatsApp Access Token Expired / Invalidated",
+          subject: `[Meta Token Expired] ${orgLabel}`,
+          rows: [
+            ["Organization", orgLabel],
+            ["Organization ID", orgId],
+            ["Admin Emails", ctx.adminEmails],
+            ["WABA ID", target.wabaId],
+            ["Phone Number ID", target.phoneNumberId],
+            ["Meta Error", cleanReason],
+          ],
+        });
+      });
+    }
   } catch {
     // Never mask the primary Meta error or fail callers on diagnostics persistence.
   }

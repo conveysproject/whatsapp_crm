@@ -1,6 +1,6 @@
 import type { PrismaClient, PlanTier, PaymentGateway } from "@prisma/client";
 
-export type ActivationSource = "stripe" | "razorpay" | "paystack" | "yoomoney" | "manual_approval" | "admin";
+export type ActivationSource = "razorpay" | "manual_approval" | "admin";
 
 export interface ActivatePlanInput {
   organizationId: string;
@@ -11,7 +11,6 @@ export interface ActivatePlanInput {
   gatewayTransactionId?: string;
   amountMinor?: number;
   currency?: string;
-  stripeSubscriptionId?: string;
   manualSubscriptionId?: string;
   cancelAtPeriodEnd?: boolean;
   /** Record the Transaction only: no manual-subscription writes and no organization update. */
@@ -49,7 +48,6 @@ export async function activatePlan(prisma: PrismaClient, input: ActivatePlanInpu
           gatewayTransactionId: input.gatewayTransactionId ?? null,
           referenceId: input.referenceId,
           manualSubscriptionId: input.manualSubscriptionId ?? null,
-          stripeSubscriptionId: input.stripeSubscriptionId ?? null,
           metadata: { source: input.source, planTier: input.planTier },
         },
       });

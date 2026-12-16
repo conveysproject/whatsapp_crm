@@ -12,6 +12,7 @@ import { createSession } from "../sessions.js";
 import { BOT_CHECK_FAILED, verifyTurnstile } from "../turnstile.js";
 import { consumeSignupPhoneProof, verifySignupPhoneProof } from "../whatsapp-guard.js";
 import { BUSINESS_SCHEMA, createWorkspace, type BusinessInput } from "../../lib/create-workspace.js";
+import { notifySiteRegistration } from "../../lib/registration-alert.js";
 
 interface SignupBody {
   email: string;
@@ -279,6 +280,25 @@ export const signupRoutes: FastifyPluginAsync = async (fastify) => {
       }
       await deletePendingSignup(signupId);
       await consumeSignupPhoneProof(pending.phoneProofHash);
+
+      notifySiteRegistration(
+        {
+          source: `Email Sign-Up (${client})`,
+          userId: accountId,
+          email,
+          fullName,
+          mobileNumber: pending.phoneE164,
+          emailVerified: true,
+          phoneVerified: true,
+          role: "admin",
+          organizationId,
+          business: pending.business,
+          ipAddress: authClientIp(request),
+          userAgent: request.headers["user-agent"] ?? null,
+          registeredAt: now,
+        },
+        fastify.log,
+      );
 
       const session = await createSession(fastify.prisma, {
         accountId,

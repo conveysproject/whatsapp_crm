@@ -653,6 +653,14 @@ describe("POST /v1/client-invitations/:token/link-existing (public, signed in)",
     });
     expect(mockPrisma.user.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "acct-1" } }));
     expect(mockCreateWorkspace).not.toHaveBeenCalled();
+    await vi.waitFor(() => {
+      expect(mockSendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: "info@conveys.in",
+          subject: expect.stringContaining("[Client Org Linked]"),
+        }),
+      );
+    });
   });
 
   it("ignores any org id in the body or query: the org always comes from the caller's users row", async () => {

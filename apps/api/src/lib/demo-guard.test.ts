@@ -10,7 +10,7 @@ describe("isPlatformOnlyPath", () => {
 
   it("blocks platform-only billing routes by concrete path and by route pattern", () => {
     for (const p of [
-      "/v1/billing/manual/ms-1/approve", "/v1/billing/manual/ms-1/reject", "/v1/billing/stripe/setup-webhook",
+      "/v1/billing/manual/ms-1/approve", "/v1/billing/manual/ms-1/reject",
       "/v1/billing/manual/:id/approve", "/v1/billing/manual/:id/reject",
     ]) {
       expect(isPlatformOnlyPath(p), p).toBe(true);
@@ -26,7 +26,7 @@ describe("isPlatformOnlyPath", () => {
   it("does not block ordinary customer routes or look-alike prefixes", () => {
     for (const p of [
       "/v1/contacts", "/v1/administrator", "/v1/admins", "/v1/billing/usage", "/v1/billing/message-usage",
-      "/v1/billing/manual/submit-proof", "/v1/billing/manual/cancel-request", "/v1/billing/checkout", "/probe", "",
+      "/v1/billing/manual/submit-proof", "/v1/billing/manual/cancel-request", "/probe", "",
     ]) {
       expect(isPlatformOnlyPath(p), p).toBe(false);
     }

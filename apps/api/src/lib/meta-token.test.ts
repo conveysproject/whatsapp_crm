@@ -1,10 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mockPrisma = vi.hoisted(() => ({
-  organization: { findFirst: vi.fn(), update: vi.fn() },
-  vendorSetting: { findMany: vi.fn(), upsert: vi.fn() },
+const { mockPrisma, mockSendMail } = vi.hoisted(() => ({
+  mockPrisma: {
+    organization: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+    vendorSetting: { findMany: vi.fn(), findFirst: vi.fn(), upsert: vi.fn() },
+  },
+  mockSendMail: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("./prisma.js", () => ({ prisma: mockPrisma }));
+vi.mock("./mail.js", () => ({ sendMail: mockSendMail }));
 
 import {
   clearTokenAuthFailure,
@@ -18,12 +22,17 @@ import {
   upgradeAndDescribeToken,
 } from "./meta-token.js";
 
+import { resetAlertCooldownsForTests } from "./team-alert.js";
+
 describe("meta-token lifecycle helpers", () => {
   const fetchMock = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
     resetTokenRefreshCacheForTests();
+    resetAlertCooldownsForTests();
+    mockPrisma.vendorSetting.findFirst.mockResolvedValue(null);
+    mockPrisma.organization.findUnique.mockResolvedValue({ name: "Acme", phone: null });
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
     delete process.env["META_APP_ID"];
@@ -244,5 +253,21 @@ describe("meta-token lifecycle helpers", () => {
         update: { value: "1" },
       }),
     );
+  });
+
+  it("emails Conveys once when transitioning an active token to expired", async () => {
+    mockPrisma.vendorSetting.findFirst.mockResolvedValueOnce({ value: "0" });
+    mockPrisma.vendorSetting.upsert.mockResolvedValue({});
+    await recordTokenAuthFailure({ organizationId: "org-tok-1", wabaId: "waba-1" }, "Session invalidated (190)");
+    await recordTokenAuthFailure({ organizationId: "org-tok-1", wabaId: "waba-1" }, "Session invalidated (190)");
+    await vi.waitFor(() => {
+      expect(mockSendMail).toHaveBeenCalledTimes(1);
+      expect(mockSendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: "info@conveys.in",
+          subject: "[Meta Token Expired] Acme",
+        }),
+      );
+    });
   });
 });

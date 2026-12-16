@@ -12,7 +12,9 @@ vi.mock("../lib/public-api/callbacks.js", () => ({
 }));
 
 const io = vi.hoisted(() => ({ to: vi.fn(), emit: vi.fn() }));
+const mockSendMail = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock("../lib/io-ref.js", () => ({ getIo: () => ({ to: io.to }) }));
+vi.mock("../lib/mail.js", () => ({ sendMail: mockSendMail }));
 
 vi.mock("../lib/whatsapp.js", () => ({
   verifyWebhookSignature: vi.fn().mockReturnValue(true),
@@ -553,5 +555,70 @@ describe("POST /v1/webhooks/whatsapp: Meta billing signal (pricing) is captured 
     const res = await send("delivered", { pricing: { type: "regular", category: "marketing" } });
     expect(res.statusCode).toBe(200);
     expect(mockPrisma.message.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { status: "delivered" } });
+  });
+});
+
+describe("Conveys operational alerts from WhatsApp webhooks", () => {
+  let app: FastifyInstance;
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    const { resetAlertCooldownsForTests } = await import("../lib/team-alert.js");
+    resetAlertCooldownsForTests();
+    app = await buildApp();
+  });
+  afterEach(async () => { await app.close(); });
+
+  it("alerts Conveys on account_update webhook events", async () => {
+    mockPrisma.organization.findFirst.mockResolvedValue({ id: "org-1", name: "Acme" });
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/webhooks/whatsapp",
+      payload: {
+        object: "whatsapp_business_account",
+        entry: [{
+          id: "waba-1",
+          changes: [{ field: "account_update", value: { event: "ACCOUNT_RESTRICTION" } }],
+        }],
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    await vi.waitFor(() => {
+      expect(mockSendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: "info@conveys.in",
+          subject: expect.stringContaining("[Meta account_update]"),
+        }),
+      );
+    });
+  });
+
+  it("alerts Conveys once per cooldown when inbound messages arrive for an unmatched phone_number_id", async () => {
+    mockPrisma.organization.findFirst.mockResolvedValue(null);
+    const payload = {
+      object: "whatsapp_business_account",
+      entry: [{
+        id: "waba-9",
+        changes: [{
+          field: "messages",
+          value: {
+            messaging_product: "whatsapp",
+            metadata: { phone_number_id: "unmapped-pn-1" },
+            messages: [{ id: "wamid.1", from: "+919000000001", timestamp: "1714180800", type: "text", text: { body: "Hi" } }],
+          },
+        }],
+      }],
+    };
+    expect((await app.inject({ method: "POST", url: "/v1/webhooks/whatsapp", payload })).statusCode).toBe(200);
+    expect((await app.inject({ method: "POST", url: "/v1/webhooks/whatsapp", payload })).statusCode).toBe(200);
+    await vi.waitFor(() => {
+      expect(mockSendMail).toHaveBeenCalledTimes(1);
+      expect(mockSendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: "info@conveys.in",
+          subject: "[Unmatched Webhook] phone_number_id=unmapped-pn-1",
+        }),
+      );
+    });
   });
 });

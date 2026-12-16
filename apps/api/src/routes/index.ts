@@ -36,7 +36,6 @@ import { adminBillingBlockRouter } from "./admin-billing-block.js";
 import { billingCancellationRouter } from "./billing-cancellation.js";
 import { adminBillingCancellationsRouter } from "./admin-billing-cancellations.js";
 import { billingStatementPdfRouter } from "./billing-statement-pdf.js";
-import { billingWebhookRouter } from "./billing-webhook.js";
 import { billingGatewayWebhooksRouter } from "./billing-gateway-webhooks.js";
 import { registerRouter } from "./register.js";
 import { contactsImportRouter } from "./contacts-import.js";
@@ -116,7 +115,6 @@ export const routes: FastifyPluginAsync = async (fastify) => {
   await fastify.register(billingCancellationRouter, { prefix: "/v1" });
   await fastify.register(adminBillingCancellationsRouter, { prefix: "/v1" });
   await fastify.register(billingStatementPdfRouter, { prefix: "/v1" });
-  await fastify.register(billingWebhookRouter, { prefix: "/v1" });
   await fastify.register(billingGatewayWebhooksRouter, { prefix: "/v1" });
   await fastify.register(authRouter, { prefix: "/v1/auth" });
   await fastify.register(registerRouter, { prefix: "/v1" });

@@ -23,7 +23,7 @@
 | Queue      | BullMQ                                          |
 | Storage    | Cloudflare R2                                   |
 | AI         | OpenAI (gpt-4o-mini)                            |
-| Payments   | Stripe                                          |
+| Payments   | Razorpay                                        |
 | Monitoring | Sentry                                          |
 | Deploy     | Railway (API) · Vercel (Web)                    |
 

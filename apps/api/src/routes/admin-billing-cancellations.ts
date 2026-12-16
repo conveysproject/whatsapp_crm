@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { approveCancellation, reopenAccount, viewOf } from "../lib/billing/cancellation.js";
+import { lookupAlertContext, notifyConveysTeam } from "../lib/team-alert.js";
 
 const FORBIDDEN = { error: { code: "FORBIDDEN", message: "Super admin access required" } };
 
@@ -22,6 +23,28 @@ export const adminBillingCancellationsRouter: FastifyPluginAsync = async (fastif
     if (request.auth.role !== "superAdmin") return reply.status(403).send(FORBIDDEN);
     const res = await approveCancellation(fastify.prisma, request.params.organizationId, request.auth.userId);
     if (!res.approved) return reply.status(409).send({ error: { code: "NO_OPEN_REQUEST", message: "There is no open cancellation request for this organization" } });
+    const orgId = request.params.organizationId;
+    void lookupAlertContext(fastify.prisma, orgId).then((ctx) => {
+      const orgLabel = ctx.orgName || orgId;
+      notifyConveysTeam(
+        {
+          channel: "billing",
+          fromName: "WBMSG Billing Alert",
+          title: "Account Cancellation Approved",
+          subject: `[Cancellation Approved] ${orgLabel}`,
+          rows: [
+            ["Organization", orgLabel],
+            ["Organization ID", orgId],
+            ["Admin Emails", ctx.adminEmails],
+            ["Approved By (SuperAdmin)", request.auth.userId],
+            ["Final Statement Created", res.statement?.created ?? false],
+            ["Final Statement Status", res.statement?.status ?? res.statement?.reason],
+          ],
+        },
+        fastify.log,
+        "[BILLING] cancellation approval alert failed",
+      );
+    });
     return reply.send({ data: { approved: true, finalStatement: res.statement ?? null } });
   });
 
@@ -30,6 +53,26 @@ export const adminBillingCancellationsRouter: FastifyPluginAsync = async (fastif
     if (request.auth.role !== "superAdmin") return reply.status(403).send(FORBIDDEN);
     const ok = await reopenAccount(fastify.prisma, request.params.organizationId);
     if (!ok) return reply.status(409).send({ error: { code: "NOTHING_TO_REOPEN", message: "This organization has no open or approved cancellation" } });
+    const orgId = request.params.organizationId;
+    void lookupAlertContext(fastify.prisma, orgId).then((ctx) => {
+      const orgLabel = ctx.orgName || orgId;
+      notifyConveysTeam(
+        {
+          channel: "billing",
+          fromName: "WBMSG Billing Alert",
+          title: "Cancelled Account Reopened / Dismissed",
+          subject: `[Account Reopened] ${orgLabel}`,
+          rows: [
+            ["Organization", orgLabel],
+            ["Organization ID", orgId],
+            ["Admin Emails", ctx.adminEmails],
+            ["Reopened By (SuperAdmin)", request.auth.userId],
+          ],
+        },
+        fastify.log,
+        "[BILLING] cancellation reopen alert failed",
+      );
+    });
     return reply.send({ data: { reopened: true } });
   });
 };

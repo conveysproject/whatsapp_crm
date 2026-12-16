@@ -39,7 +39,7 @@ describe("markStatementPaid", () => {
     expect(updateMany).not.toHaveBeenCalled();
   });
   it("rejects a statement whose stored link belongs to a different provider", async () => {
-    findUnique.mockResolvedValue({ ...issued, paymentProvider: "stripe" });
+    findUnique.mockResolvedValue({ ...issued, paymentProvider: "other" });
     expect(await markStatementPaid(prisma, ok, now)).toBe("rejected");
     expect(updateMany).not.toHaveBeenCalled();
   });

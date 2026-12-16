@@ -3,6 +3,7 @@ import { verifyBearer } from "../auth/identity.js";
 import { authClientIp } from "../auth/limits.js";
 import { BOT_CHECK_FAILED, verifyTurnstile } from "../auth/turnstile.js";
 import { BUSINESS_SCHEMA, createWorkspace } from "../lib/create-workspace.js";
+import { notifySiteRegistration } from "../lib/registration-alert.js";
 
 interface RegisterBody {
   companyName: string;
@@ -150,6 +151,24 @@ export const registerRouter: FastifyPluginAsync = async (fastify) => {
           mobileNumber: account.phoneE164,
           business: { companyName, companyWebsite, companyLocation, industry, subCategory, revenue },
         }));
+
+        notifySiteRegistration(
+          {
+            source: "Business Registration (/register)",
+            userId,
+            email,
+            fullName,
+            mobileNumber: account.phoneE164,
+            emailVerified: Boolean(account.emailVerifiedAt),
+            phoneVerified: Boolean(account.phoneVerifiedAt),
+            role: "admin",
+            organizationId,
+            business: { companyName, companyWebsite, companyLocation, industry, subCategory, revenue },
+            ipAddress: authClientIp(request),
+            userAgent: request.headers["user-agent"] ?? null,
+          },
+          fastify.log,
+        );
       }
 
       return reply.send({ success: true, organizationId });

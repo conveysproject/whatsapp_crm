@@ -4,6 +4,7 @@ import { trustDevice } from "../devices.js";
 import { newAccountId, normalizeEmail } from "../ids.js";
 import { authClientIp } from "../limits.js";
 import { checkPasswordPolicy, hashPassword } from "../password.js";
+import { notifySiteRegistration } from "../../lib/registration-alert.js";
 import { createSession } from "../sessions.js";
 import { BOT_CHECK_FAILED, verifyTurnstile } from "../turnstile.js";
 
@@ -125,6 +126,23 @@ export const invitationAcceptRoutes: FastifyPluginAsync = async (fastify) => {
         if (isUniqueViolation(err)) return reply.status(409).send(ACCOUNT_EXISTS);
         throw err;
       }
+
+      notifySiteRegistration(
+        {
+          source: `Team Invitation Sign-Up (${client})`,
+          userId: id,
+          email,
+          fullName: `${firstName} ${lastName}`,
+          mobileNumber: mobileNumber ?? null,
+          emailVerified: true,
+          role: invitation.role,
+          organizationId: invitation.organizationId,
+          ipAddress: authClientIp(request),
+          userAgent: request.headers["user-agent"] ?? null,
+          registeredAt: now,
+        },
+        fastify.log,
+      );
 
       const session = await createSession(db, {
         accountId: id,

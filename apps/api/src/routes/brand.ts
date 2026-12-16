@@ -4,6 +4,7 @@ import { brandPayload, isAllowedAssetUrl, isBrandServerKey, resolveBrand, valida
 import { canBeParent } from "../lib/parent-orgs.js";
 import { clientIp } from "../lib/public-api/client-ip.js";
 import { deleteFromR2, R2_PUBLIC_URL, uploadToR2 } from "../lib/r2.js";
+import { lookupAlertContext, notifyConveysTeam } from "../lib/team-alert.js";
 
 // Slot name (URL) -> organizations column. Logo-type slots take up to 1 MB, favicon slots 256 KB.
 const SLOTS = {
@@ -232,6 +233,33 @@ export const brandRoutes: FastifyPluginAsync = async (fastify) => {
       },
       request,
     });
+    if (!row.whiteLabelEnabled || resets) {
+      void lookupAlertContext(fastify.prisma, organizationId, userId).then((ctx) => {
+        const orgLabel = ctx.orgName || input.name || organizationId;
+        notifyConveysTeam(
+          {
+            fromName: "WBMSG White-Label Alert",
+            replyTo: input.supportEmail || ctx.userEmail || undefined,
+            title: resets ? "White-Label Brand Edited (Re-approval Needed)" : "White-Label Brand Submitted (Approval Needed)",
+            subject: `[White-Label ${resets ? "Re-approval Needed" : "Approval Needed"}] ${orgLabel}`,
+            rows: [
+              ["Organization", orgLabel],
+              ["Organization ID", organizationId],
+              ["Updated By", ctx.userName || userId],
+              ["User Email", ctx.userEmail],
+              ["Brand Name", input.name],
+              ["Brand Slug", input.slug],
+              ["Support Email", input.supportEmail],
+              ["Primary Color", input.color],
+              ["Hide Powered By", input.hidePoweredBy],
+              ["Revision", row.brandRevision],
+            ],
+          },
+          request.log,
+          "[BRAND] approval alert email failed",
+        );
+      });
+    }
     return reply.send({ data: toSettings(row), reapprovalRequired: resets });
   });
 
@@ -323,6 +351,31 @@ export const brandRoutes: FastifyPluginAsync = async (fastify) => {
         metadata: { slot: request.params.slot, op: "upload", url, bytes: size, approvalReset: resets, revision: row.brandRevision },
         request,
       });
+      if (resets) {
+        void lookupAlertContext(fastify.prisma, organizationId, userId).then((ctx) => {
+          const orgLabel = ctx.orgName || row.brandName || organizationId;
+          notifyConveysTeam(
+            {
+              fromName: "WBMSG White-Label Alert",
+              replyTo: row.brandSupportEmail || ctx.userEmail || undefined,
+              title: "White-Label Brand Asset Updated (Re-approval Needed)",
+              subject: `[White-Label Asset Reset] ${orgLabel} — ${request.params.slot}`,
+              rows: [
+                ["Organization", orgLabel],
+                ["Organization ID", organizationId],
+                ["Updated By", ctx.userName || userId],
+                ["User Email", ctx.userEmail],
+                ["Asset Slot", request.params.slot],
+                ["Brand Name", row.brandName],
+                ["Brand Slug", row.slug],
+                ["Revision", row.brandRevision],
+              ],
+            },
+            request.log,
+            "[BRAND] asset alert email failed",
+          );
+        });
+      }
       return reply.send({ data: toSettings(row), reapprovalRequired: resets });
     },
   );

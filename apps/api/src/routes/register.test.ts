@@ -4,13 +4,15 @@ import Fastify, { type FastifyInstance } from "fastify";
 import type { PrismaClient } from "@prisma/client";
 import { registerRouter } from "./register.js";
 
-const { mockVerifyBearer } = vi.hoisted(() => ({
+const { mockVerifyBearer, mockSendMail } = vi.hoisted(() => ({
   mockVerifyBearer: vi.fn(),
+  mockSendMail: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("../auth/identity.js", async (orig) => ({
   ...(await orig<typeof IdentityModule>()),
   verifyBearer: mockVerifyBearer,
 }));
+vi.mock("../lib/mail.js", () => ({ sendMail: mockSendMail }));
 
 const mockPrisma = {
   user: { findUnique: vi.fn(), create: vi.fn() },
@@ -72,6 +74,15 @@ describe("POST /register", () => {
       skipDuplicates: true,
     });
     expect(mockPrisma.vendorSetting.createMany).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => {
+      expect(mockSendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: "info@conveys.in",
+          subject: expect.stringContaining("ACME"),
+          html: expect.stringContaining("+918779506101"),
+        }),
+      );
+    });
   });
 
   it("does not seed role permissions on existing-org update", async () => {
@@ -88,6 +99,7 @@ describe("POST /register", () => {
 
     expect(res.statusCode).toBe(200);
     expect(mockPrisma.vendorSetting.createMany).not.toHaveBeenCalled();
+    expect(mockSendMail).not.toHaveBeenCalled();
   });
 
   describe("account identity", () => {

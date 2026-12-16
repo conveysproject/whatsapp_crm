@@ -42,7 +42,7 @@ export default function TermsPage(): JSX.Element {
       <ul>
         <li>WBMSG is billed in arrears, once per billing cycle. A cycle starts on the day your organisation registered and ends the day before the same date next month.</li>
         <li>The fee depends on how many messages in the cycle Meta charges for, in published volume bands, with a monthly maximum. The first 500 such messages in each cycle are free. Current prices are shown on the Billing page in your account.</li>
-        <li>Each statement is sent with a secure online payment link (card, UPI or netbanking through Razorpay, or card through Stripe) and is due 7 days after it is issued. We send reminders after the due date.</li>
+        <li>Each statement is sent with a secure online payment link (card, UPI or netbanking through Razorpay) and is due 7 days after it is issued. We send reminders after the due date.</li>
         <li>Prices exclude applicable taxes, which are added where required. Fees are stated in Indian rupees or US dollars as shown on your statement.</li>
         <li>We will give at least 30 days&rsquo; notice before changing prices or bands. Changes apply to later billing cycles only.</li>
         <li>Refunds and cancellation are covered in the <a href="/refund-policy">Refund Policy</a> and <a href="/cancellation-policy">Cancellation Policy</a>.</li>

@@ -11,9 +11,7 @@ export async function expireGraceOrgs(prisma: PrismaClient, now: Date = new Date
   const downgraded: string[] = [];
   for (const { id } of due) {
     try {
-      // The Stripe subscription is intentionally NOT cancelled here: Stripe's own retry/cancel policy
-      // emits customer.subscription.deleted. billingGraceEndsAt is re-checked so an org whose grace
-      // was refreshed since the select is not downgraded.
+      // billingGraceEndsAt is re-checked so an org whose grace was refreshed since the select is not downgraded.
       const res = await prisma.organization.updateMany({
         where: { id, billingStatus: "past_due", billingGraceEndsAt: { lt: now } },
         data: { planTier: "starter", billingStatus: "cancelled", billingGraceEndsAt: null, planCancelAtPeriodEnd: false },
